@@ -465,6 +465,7 @@ const spec = {
   version_number: versionNumber,
   provider,
   provider_label: providerLabel,
+  ai_backend: 'api',
   model: ctx.model || null,
   client_email: ctx.clientEmail,
   meeting_id: ctx.meetingId,
@@ -581,10 +582,13 @@ const eventId = uuidv4();
 const timestamp = new Date().toISOString();
 const provider = ctx.designProvider || 'anthropic';
 const providerLabel = ctx.providerLabel || provider;
+// Personal API keys in n8n → Design Review "Claude Design" tab (not Grok/Cursor).
+const aiBackend = 'api';
 const contentHash = [
   ctx.transcriptFileId,
   ctx.designVersionLabel,
   provider,
+  aiBackend,
   String((ctx.prototypeHtml || '').length),
 ].join(':');
 
@@ -595,7 +599,7 @@ return [{ json: {
   client_id: null,
   project_id: null,
   correlation_id: eventId,
-  idempotency_key: 'aiwp53:' + ctx.transcriptFileId + ':' + provider + ':' + ctx.designVersionLabel,
+  idempotency_key: 'aiwp53:' + ctx.transcriptFileId + ':' + provider + ':' + aiBackend + ':' + ctx.designVersionLabel,
   timestamp,
   status: 'succeeded',
   n8n_execution_id: String($execution.id || ''),
@@ -625,6 +629,7 @@ return [{ json: {
     provider,
     design_provider: provider,
     design_provider_label: providerLabel,
+    ai_backend: aiBackend,
     content_hash: contentHash,
     design_spec: ctx.designSpec,
     n8n_resume_url: resumeUrl,
@@ -636,7 +641,7 @@ return [{ json: {
 }}];`;
 
 node("Setup Note").parameters.content =
-  "## AIWP 53 — Transcript → Website Design (parallel agents)\\n\\n1. Import/activate this workflow\\n2. Attach Google Drive OAuth\\n3. Paste HMAC secret into Sign Callback\\n4. Set env/vars: SUPABASE_*, APP_BASE_URL, ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, RENDER_SERVICE_*\\n5. First webhook (no designProvider) fans out to Claude + ChatGPT + Gemini\\n6. Design Review: maximize/download each; Approve one (siblings superseded)";
+  "## AIWP 53 — Transcript → Website Design (parallel personal-key agents)\\n\\n1. Import/activate this workflow\\n2. Attach Google Drive OAuth\\n3. Paste HMAC secret into Sign Callback\\n4. Set env/vars: SUPABASE_*, APP_BASE_URL, ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, RENDER_SERVICE_*\\n5. First webhook (no designProvider) fans out to Claude + ChatGPT + Gemini (ai_backend=api)\\n6. Design Review → Claude Design tab: three boxes; Approve one (siblings superseded)\\n7. Grok Designs tab stays Cursor/Grok-only";
 
 node("Respond Accepted").parameters.responseBody =
   "={{ { accepted: true, transcriptFileId: $json.transcriptFileId, clientEmail: $json.clientEmail, designProvider: $json.designProvider || null, executionId: $execution.id } }}";

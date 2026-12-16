@@ -64,3 +64,49 @@ export function designProviderLabel(
   const normalized = normalizeDesignProvider(provider);
   return normalized ? DESIGN_PROVIDER_LABEL[normalized] : "Unknown";
 }
+
+/** cursor = Grok Designs tab; api = personal-key Claude/ChatGPT/Gemini tab. */
+export type DesignAiBackend = "cursor" | "api";
+
+/**
+ * Infer design AI backend from explicit callback field + model/provider.
+ * Personal API keys (Grok automation --personal-api) → "api".
+ * Cursor/Grok agent models → "cursor".
+ */
+export function inferDesignAiBackend(input: {
+  aiBackend?: string | null;
+  model?: string | null;
+  provider?: string | null;
+}): DesignAiBackend | null {
+  const explicit = String(input.aiBackend || "")
+    .trim()
+    .toLowerCase();
+  if (explicit === "api" || explicit === "cursor") return explicit;
+
+  const model = String(input.model || "")
+    .trim()
+    .toLowerCase();
+  if (model.startsWith("cursor-") || model === "cursor-agent") return "cursor";
+
+  const provider = normalizeDesignProvider(input.provider);
+
+  if (
+    model.startsWith("claude") ||
+    model.startsWith("gpt") ||
+    model.startsWith("o1") ||
+    model.startsWith("o3") ||
+    model.startsWith("o4") ||
+    model.includes("chatgpt") ||
+    model.startsWith("gemini")
+  ) {
+    return "api";
+  }
+
+  // Personal-key runs may omit a recognizable model prefix; provider alone
+  // means Claude Design tab (not Cursor/Grok).
+  if (provider === "openai" || provider === "gemini" || provider === "anthropic") {
+    if (!model) return "api";
+  }
+
+  return null;
+}

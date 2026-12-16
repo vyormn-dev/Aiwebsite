@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { AppError } from "@/lib/errors";
 import {
   designProviderLabel,
+  inferDesignAiBackend,
   normalizeDesignProvider,
   type DesignProvider,
 } from "@/lib/design/providerRotation";
@@ -248,29 +249,18 @@ function hydrateDesignConceptRow(
         normalizeDesignProvider(phase1.provider) ??
         "anthropic",
     ),
-    ai_backend:
-      (typeof phase1.ai_backend === "string" ? phase1.ai_backend : null) ??
-      (typeof (row as { ai_backend?: string | null }).ai_backend === "string"
-        ? (row as { ai_backend?: string | null }).ai_backend
-        : null) ??
-      (String(row.model || "")
-        .trim()
-        .toLowerCase()
-        .startsWith("cursor-") ||
-      String(row.model || "")
-        .trim()
-        .toLowerCase() === "cursor-agent"
-        ? "cursor"
-        : String(row.model || "")
-              .trim()
-              .toLowerCase()
-              .startsWith("claude-") ||
-            String(row.model || "")
-              .trim()
-              .toLowerCase()
-              .startsWith("claude_")
-          ? "api"
+    ai_backend: inferDesignAiBackend({
+      aiBackend:
+        (typeof phase1.ai_backend === "string" ? phase1.ai_backend : null) ??
+        (typeof (row as { ai_backend?: string | null }).ai_backend === "string"
+          ? (row as { ai_backend?: string | null }).ai_backend
           : null),
+      model: row.model,
+      provider:
+        normalizeDesignProvider(row.provider) ??
+        normalizeDesignProvider(phase1.design_provider) ??
+        normalizeDesignProvider(phase1.provider),
+    }),
     n8n_resume_url:
       (row as { n8n_resume_url?: string | null }).n8n_resume_url ??
       (typeof phase1.n8n_resume_url === "string"
@@ -951,16 +941,14 @@ export async function applyDesignConceptWorkflowCallback(input: {
       "anthropic";
     const modelHint = asString(result.model) || "";
     const aiBackend =
-      asString(result.ai_backend) ||
-      (modelHint.toLowerCase().startsWith("cursor-") ||
-      modelHint.toLowerCase() === "cursor-agent"
-        ? "cursor"
-        : modelHint.toLowerCase().startsWith("claude")
-          ? "api"
-          : "cursor");
+      inferDesignAiBackend({
+        aiBackend: asString(result.ai_backend),
+        model: modelHint,
+        provider,
+      }) ?? "api";
 
     // Prefer content_hash / design_spec until Drive columns are migrated live.
-    // Hash includes provider + ai_backend so Grok Claude and Anthropic-key Claude stay distinct.
+    // Hash includes provider + ai_backend so Grok and personal-key concepts stay distinct.
     const contentHash =
       asString(result.content_hash) ??
       hashContent([
@@ -1005,14 +993,13 @@ export async function applyDesignConceptWorkflowCallback(input: {
           normalizeDesignProvider(row.provider) ??
           normalizeDesignProvider(phase1.design_provider);
         if (rowProvider !== provider) return false;
-        const rowModel = String(row.model || "").toLowerCase();
         const rowBackend =
-          (typeof phase1.ai_backend === "string" ? phase1.ai_backend : null) ||
-          (rowModel.startsWith("cursor-") || rowModel === "cursor-agent"
-            ? "cursor"
-            : rowModel.startsWith("claude")
-              ? "api"
-              : "cursor");
+          inferDesignAiBackend({
+            aiBackend:
+              typeof phase1.ai_backend === "string" ? phase1.ai_backend : null,
+            model: row.model,
+            provider: rowProvider,
+          }) ?? "api";
         return rowBackend === aiBackend;
       });
       existingByTranscript = match ?? null;
@@ -1042,14 +1029,18 @@ export async function applyDesignConceptWorkflowCallback(input: {
       );
       // Allocate a meeting-scoped version so parallel providers never collide
       // on UNIQUE (meeting_id, version_number). Provider ordinal keeps
-      // simultaneous Claude/ChatGPT/Gemini (+ Anthropic-key Claude) inserts distinct.
+      // simultaneous Claude/ChatGPT/Gemini (Grok + personal-key) inserts distinct.
       const providerOrdinal =
-        provider === "openai"
-          ? 2
-          : provider === "gemini"
-            ? 3
-            : aiBackend === "api"
-              ? 4
+        aiBackend === "api"
+          ? provider === "openai"
+            ? 5
+            : provider === "gemini"
+              ? 6
+              : 4
+          : provider === "openai"
+            ? 2
+            : provider === "gemini"
+              ? 3
               : 1;
       let versionNumber = providerOrdinal;
       if (meetingId) {
@@ -1324,17 +1315,13 @@ export async function applyDesignConceptWorkflowCallback(input: {
               normalizeDesignProvider(result.provider) ??
               normalizeDesignProvider(result.design_provider) ??
               "anthropic",
-            ai_backend:
-              asString(result.ai_backend) ||
-              (String(asString(result.model) || "")
-                .toLowerCase()
-                .startsWith("cursor-")
-                ? "cursor"
-                : String(asString(result.model) || "")
-                      .toLowerCase()
-                      .startsWith("claude")
-                  ? "api"
-                  : null),
+            ai_backend: inferDesignAiBackend({
+              aiBackend: asString(result.ai_backend),
+              model: asString(result.model),
+              provider:
+                normalizeDesignProvider(result.provider) ??
+                normalizeDesignProvider(result.design_provider),
+            }),
             parent_concept_id: asString(result.parent_concept_id),
             rejection_feedback: asString(result.rejection_feedback),
             n8n_execution_id:

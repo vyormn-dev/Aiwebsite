@@ -1,64 +1,57 @@
 # Progress
 
 **Project:** AI-Powered Website Production Platform  
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-16
 
 ---
 
 ## Current phase
 
-**ADR-045 — Parallel Design Review (Claude + ChatGPT + Gemini)** — transcript design workflow fans out three agent concepts; Design Review maximize/download/approve one; siblings superseded on approve. Prior: Design Review loader UX; portal/admin nav trim; Meet notes → design (ADR-044 / `53`).
+**ADR-046 — Claude Design tab personal keys via Grok automation** — Claude Design shows ChatGPT / Claude / Gemini from personal API keys (`--personal-api` in meeting-transcript Grok automation). Grok Designs stays Cursor-only. n8n is not used for this design path.
 
 ---
 
 ## Completed features (this slice)
 
-- n8n `54` fan-out to Anthropic / OpenAI / Gemini design runs (one webhook → three child executions)
-- Multi-provider HTML prototype generation in n8n (keys via env; stub when missing)
-- App callback creates distinct concepts per `(transcript, provider)`
-- Approve supersedes sibling concepts; reject no longer auto-rotates providers
-- Design Review copy + loader; migration for unique index per provider
-- ADR-045 recorded
+- AIwebsite Design Review: Claude Design tab three-box layout for `ai_backend=api`
+- Grok Designs filtering excludes personal-key concepts
+- Shared `inferDesignAiBackend` for create/hydrate/callback paths
+- Meeting-transcript Grok: `--personal-api` runs Anthropic + OpenAI + Gemini (skip missing keys)
+- Job/wake flags `runPersonalApi` + `personalApiProviders`
+- Automation docs (`AIWP-53-webhook.md`, README, instructions) updated for `--personal-api`
+- ADR-046 corrected to Grok automation (not n8n)
 
-## Files created
+## Files modified (AIwebsite)
 
-- `n8n/scripts/patch-parallel-design-providers.mjs`
-- `supabase/migrations/20261209040000_design_concepts_parallel_providers.sql`
-
-## Files modified
-
-- `n8n/workflows/54-transcript-to-website-design.json`
+- `src/lib/design/providerRotation.ts`
+- `src/lib/design/providerRotation.test.ts`
 - `src/services/design/designConceptService.ts`
 - `src/features/design/DesignReviewView.tsx`
-- `src/app/api/v1/design-concepts/[conceptId]/decide/route.ts`
-- `scripts/validate-n8n-workflows.mjs`
 - `docs/{PROGRESS,DECISIONS,N8N_WORKFLOWS,API_CONTRACTS}.md`
+
+## Files modified (meeting transcript — design runtime)
+
+- `grok/aiwp-design.mjs`
+- `grok/lib/config.mjs`
+- `grok/lib/env.mjs`
+- `grok/lib/jobs.mjs`
+- `grok/aiwp-accept-webhook-job.mjs`
+- `grok/verify-cutover.mjs`
+- `grok/automations/*`
+- `grok/jobs/_automation_instructions.txt`
+- `grok/scripts/push-vercel-env.mjs`
 
 ## Tests executed
 
-- `npm run n8n:validate`
-- `npx tsc --noEmit`
-- `npx vitest run src/services/design/designConceptService.test.ts src/lib/design/providerRotation.test.ts`
-
-## Test results
-
-- n8n validate — pass (00–54)
-- tsc — pass
-- designConceptService + providerRotation tests — pass
+- `npx vitest run src/lib/design/providerRotation.test.ts src/services/design/designConceptService.test.ts`
+- `node --check` on modified meeting-transcript grok scripts
 
 ## Remaining issues
 
-- Apply migration `20261209040000` on Supabase
-- Re-import/activate updated `54` in live n8n
-- Set `OPENAI_API_KEY` + `GEMINI_API_KEY` (+ existing Anthropic) in n8n
-- Ensure `n8nBaseUrl` / `WEBHOOK_URL` is set so fan-out can call itself
-- Meet-notes workflow `53` still single-provider (transcript path is the parallel slice)
-
-## Required credentials
-
-- Anthropic + OpenAI + Gemini API keys in n8n
-- Google Drive OAuth; HMAC; renderer optional
+- Paste updated instructions into live Grok Automation (AIWP-53 webhook)
+- Ensure Cloud Agent secrets include `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`
+- Run one transcript → confirm Claude Design three personal-key boxes + Grok Designs unchanged
 
 ## Next
 
-Import patched `54`, apply migration, run one transcript → confirm three Design Review rows → approve one.
+Update live automation prompt; wake one job; verify Design Review tabs.

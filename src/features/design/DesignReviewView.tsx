@@ -82,7 +82,7 @@ type DesignConcept = {
   approval_status?: string | null;
   provider?: string | null;
   model?: string | null;
-  /** cursor = Grok Designs; api = Anthropic-key Claude Design tab */
+  /** cursor = Grok Designs; api = personal-key Claude/ChatGPT/Gemini tab */
   ai_backend?: string | null;
   design_provider?: string | null;
   design_provider_label?: string | null;
@@ -191,20 +191,30 @@ function isCursorGrokDesign(item: DesignConcept): boolean {
   return model.startsWith("cursor-") || model === "cursor-agent";
 }
 
-/** Real Anthropic API Claude (Claude Design tab). */
-function isAnthropicApiDesign(item: DesignConcept): boolean {
-  if (conceptProvider(item) !== "anthropic") return false;
+/**
+ * Personal API-key designs (Claude Design tab): Anthropic / OpenAI / Gemini
+ * via n8n keys — not Cursor/Grok.
+ */
+function isPersonalApiDesign(item: DesignConcept): boolean {
   if (isCursorGrokDesign(item)) return false;
-  const model = String(item.model || "")
-    .trim()
-    .toLowerCase();
   const backend = String(
     (item as { ai_backend?: string | null }).ai_backend || "",
   )
     .trim()
     .toLowerCase();
   if (backend === "api") return true;
-  return /^claude[-_]/.test(model);
+
+  const provider = conceptProvider(item);
+  if (!provider) return false;
+  const model = String(item.model || "")
+    .trim()
+    .toLowerCase();
+  if (provider === "anthropic") return /^claude[-_]/.test(model);
+  // Personal-key ChatGPT / Gemini from Grok --personal-api (non-cursor models).
+  if (provider === "openai" || provider === "gemini") {
+    return Boolean(model) && !model.startsWith("cursor-");
+  }
+  return false;
 }
 
 function transcriptKey(item: DesignConcept): string {
@@ -226,14 +236,14 @@ function sortConceptsNewestFirst(a: DesignConcept, b: DesignConcept) {
   return (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0);
 }
 
-/** Latest parallel batch (same transcript/meeting), one concept per Grok agent. */
+/** Latest parallel batch (same transcript/meeting): Grok vs personal-key API. */
 function pickParallelBatch(items: DesignConcept[]): {
   groupKey: string;
   byProvider: Partial<Record<DesignProvider, DesignConcept>>;
-  anthropicApi: DesignConcept | null;
+  byApiProvider: Partial<Record<DesignProvider, DesignConcept>>;
 } {
   if (!items.length) {
-    return { groupKey: "", byProvider: {}, anthropicApi: null };
+    return { groupKey: "", byProvider: {}, byApiProvider: {} };
   }
 
   const groups = new Map<string, DesignConcept[]>();
@@ -255,11 +265,13 @@ function pickParallelBatch(items: DesignConcept[]): {
 
   const [groupKey, groupItems] = ranked[0];
   const byProvider: Partial<Record<DesignProvider, DesignConcept>> = {};
+  const byApiProvider: Partial<Record<DesignProvider, DesignConcept>> = {};
+
   for (const provider of AGENT_COLUMNS) {
-    const candidates = groupItems.filter((item) => {
+    const grokCandidates = groupItems.filter((item) => {
       if (conceptProvider(item) !== provider) return false;
-      // Grok Designs: Cursor/Grok models only. Anthropic-key Claude is its own tab.
-      if (isAnthropicApiDesign(item)) return false;
+      // Grok Designs: Cursor/Grok only. Personal-key Claude/ChatGPT/Gemini → Claude tab.
+      if (isPersonalApiDesign(item)) return false;
       if (provider === "anthropic") {
         const hasCursorClaude = groupItems.some(
           (row) =>
@@ -269,21 +281,39 @@ function pickParallelBatch(items: DesignConcept[]): {
       }
       return true;
     });
-    if (!candidates.length) continue;
-    candidates.sort(sortConceptsNewestFirst);
-    byProvider[provider] = candidates[0];
+    if (grokCandidates.length) {
+      grokCandidates.sort(sortConceptsNewestFirst);
+      byProvider[provider] = grokCandidates[0];
+    }
+
+    const apiCandidates = groupItems.filter(
+      (item) =>
+        conceptProvider(item) === provider && isPersonalApiDesign(item),
+    );
+    if (apiCandidates.length) {
+      apiCandidates.sort(sortConceptsNewestFirst);
+      byApiProvider[provider] = apiCandidates[0];
+    }
   }
 
-  const apiInGroup = groupItems
-    .filter(isAnthropicApiDesign)
-    .sort(sortConceptsNewestFirst);
-  const apiFallback = items
-    .filter(isAnthropicApiDesign)
-    .sort(sortConceptsNewestFirst);
+  // If the latest transcript group has no personal-key concepts yet, still
+  // surface the newest API designs from other groups so the Claude tab is usable.
+  if (!AGENT_COLUMNS.some((p) => byApiProvider[p])) {
+    for (const provider of AGENT_COLUMNS) {
+      const fallback = items
+        .filter(
+          (item) =>
+            conceptProvider(item) === provider && isPersonalApiDesign(item),
+        )
+        .sort(sortConceptsNewestFirst);
+      if (fallback[0]) byApiProvider[provider] = fallback[0];
+    }
+  }
+
   return {
     groupKey,
     byProvider,
-    anthropicApi: apiInGroup[0] ?? apiFallback[0] ?? null,
+    byApiProvider,
   };
 }
 
@@ -1354,10 +1384,14 @@ export function DesignReviewView({ mode }: Props) {
   const anyGenerating = React.useMemo(
     () =>
       AGENT_COLUMNS.some((provider) => {
-        const concept = batch.byProvider[provider];
-        return concept ? isGeneratingStatus(concept.status) : false;
+        const grok = batch.byProvider[provider];
+        const api = batch.byApiProvider[provider];
+        return (
+          (grok ? isGeneratingStatus(grok.status) : false) ||
+          (api ? isGeneratingStatus(api.status) : false)
+        );
       }) || items.some((item) => isGeneratingStatus(item.status)),
-    [batch.byProvider, items],
+    [batch.byApiProvider, batch.byProvider, items],
   );
 
   React.useEffect(() => {
@@ -1537,38 +1571,47 @@ export function DesignReviewView({ mode }: Props) {
             ))}
           </Box>
         )
-      ) : !batch.anthropicApi && !items.some(isAnthropicApiDesign) ? (
+      ) : !AGENT_COLUMNS.some((p) => batch.byApiProvider[p]) &&
+        !items.some(isPersonalApiDesign) ? (
         <EmptyState
-          title="No Claude design yet"
-          description="When the Anthropic-key Claude design finishes for this transcript, the preview appears here for review, download, and approval."
+          title="No personal-key designs yet"
+          description="When Grok automation finishes --personal-api with your Anthropic, OpenAI, and Gemini keys, ChatGPT, Claude, and Gemini previews appear here as three boxes."
         />
       ) : (
         <Box
           sx={{
-            maxWidth: { xs: "100%", md: 560, lg: 640 },
-            width: "100%",
+            display: "grid",
+            gap: 2,
+            gridTemplateColumns: {
+              xs: "1fr",
+              lg: "repeat(3, minmax(0, 1fr))",
+            },
+            alignItems: "stretch",
           }}
         >
-          <DesignAgentBox
-            provider="anthropic"
-            item={batch.anthropicApi}
-            busy={busy}
-            shareBusy={shareBusy}
-            onApprove={(item) => {
-              setSelectedId(item.id);
-              setApproveOpen(true);
-            }}
-            onReject={(item) => {
-              setSelectedId(item.id);
-              setRejectOpen(true);
-            }}
-            onDownloadPng={handleDownloadPng}
-            onDownloadPdf={handleDownloadPdf}
-            onRefresh={load}
-            onConceptUpdated={upsertConcept}
-            onNotice={(message) => setNotice(message)}
-            onError={(message) => setShareError(message)}
-          />
+          {AGENT_COLUMNS.map((provider) => (
+            <DesignAgentBox
+              key={`api-${provider}`}
+              provider={provider}
+              item={batch.byApiProvider[provider] ?? null}
+              busy={busy}
+              shareBusy={shareBusy}
+              onApprove={(item) => {
+                setSelectedId(item.id);
+                setApproveOpen(true);
+              }}
+              onReject={(item) => {
+                setSelectedId(item.id);
+                setRejectOpen(true);
+              }}
+              onDownloadPng={handleDownloadPng}
+              onDownloadPdf={handleDownloadPdf}
+              onRefresh={load}
+              onConceptUpdated={upsertConcept}
+              onNotice={(message) => setNotice(message)}
+              onError={(message) => setShareError(message)}
+            />
+          ))}
         </Box>
       )}
 

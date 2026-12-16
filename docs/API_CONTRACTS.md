@@ -150,7 +150,7 @@ Resolve queue items (transcript linking, conflicts).
 ## 4b. Design concepts (Meet → PNG Yes/No)
 
 ### `GET /api/v1/design-concepts`
-Agency: optional `clientId` filter. Portal: scoped to membership client. Returns design concept rows (previews may be stub until live Claude + renderer).
+Agency: optional `clientId` filter. Portal: scoped to membership client. Returns design concept rows (previews may be stub until live design + renderer). Rows include `provider` / `model` / `ai_backend` (`api` = Grok automation personal-key Claude Design tab; `cursor` = Grok Designs).
 
 ### `POST /api/v1/design-concepts/:conceptId/decide`
 Body: `{ decision: "approved"|"rejected", contentHash, feedback? }`.  

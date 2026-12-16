@@ -169,6 +169,11 @@
 - **Status:** Accepted
 - **Pending live verification:** Re-import `54`; apply migration `20261209040000`; OpenAI + Gemini keys in n8n; one transcript produces three Design Review rows.
 
+### ADR-046 — Claude Design tab = personal API keys via Grok automation
+- **Decision:** Design generation for Design Review is **Grok automation** in the meeting-transcript project (`grok/aiwp-design.mjs`), not n8n AIWP-53. **Grok Designs** = three Cursor/Grok `--finalize` variants (`cursor-*`, `ai_backend=cursor`). **Claude Design** = personal keys via `--personal-api` (`ai_backend=api`: Anthropic + OpenAI + Gemini when keys are set). Design Review shows matching three-box layouts per tab. Approve/reject/download unchanged. Do not route this path through n8n.
+- **Status:** Accepted
+- **Pending live verification:** Update live Grok Automation instructions from `AIWP-53-webhook.md`; set Cloud Agent secrets for Anthropic/OpenAI/Gemini; one transcript → Claude Design shows personal-key boxes alongside Grok Designs.
+
 ### ADR-012 — n8n hosting
 - **Decision:** Self-hosted n8n with Docker for development and recommended production. Persistent storage and secure configuration. Importable workflow JSON. Credential manager for external API keys.
 - **Status:** Accepted
