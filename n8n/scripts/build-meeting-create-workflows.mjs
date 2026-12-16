@@ -27,7 +27,7 @@ const rawBody = item.rawBody;
 if (!rawBody || !item.signature || !item.timestamp) {
   throw new Error('Missing rawBody/signature/timestamp for callback');
 }
-const url = 'https://hurled-gerbil-promptly.ngrok-free.dev/api/webhooks/n8n/callback';
+const url = 'https://aiwebsite-five.vercel.app/api/webhooks/n8n/callback';
 const response = await this.helpers.httpRequest({
   method: 'POST',
   url,

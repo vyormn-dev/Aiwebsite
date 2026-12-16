@@ -11,7 +11,7 @@ const workflowsDir = path.join(__dirname, "..", "workflows");
 
 const CALLBACK_URL =
   process.env.AIWP_CALLBACK_URL ||
-  "https://hurled-gerbil-promptly.ngrok-free.dev/api/webhooks/n8n/callback";
+  "https://aiwebsite-five.vercel.app/api/webhooks/n8n/callback";
 
 const FROM = "={{ $env.AIWP_CALLBACK_BASE_URL }}/api/webhooks/n8n/callback";
 

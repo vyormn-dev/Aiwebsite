@@ -25,7 +25,7 @@ const DRIVE_FOLDER_KEYS = [
 ];
 
 const CALLBACK_URL =
-  "https://hurled-gerbil-promptly.ngrok-free.dev/api/webhooks/n8n/callback";
+  "https://aiwebsite-five.vercel.app/api/webhooks/n8n/callback";
 
 const DRIVE_CREDENTIAL = {
   googleDriveOAuth2Api: {

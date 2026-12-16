@@ -212,7 +212,7 @@ return [{ json: {
 
 const scheduleCallJs = `// After meeting end, Next.js finds due Google Meet rows and triggers this same workflow's webhook.
 const cronSecret = 'PASTE_AIWP_CRON_SECRET';
-const appBase = 'https://hurled-gerbil-promptly.ngrok-free.dev';
+const appBase = 'https://aiwebsite-five.vercel.app';
 if (!cronSecret || cronSecret.indexOf('PASTE_') === 0) {
   throw new Error('Paste AIWP_CRON_SECRET into Schedule Call Due Meetings.');
 }
@@ -244,7 +244,7 @@ const rawBody = item.rawBody;
 if (!rawBody || !item.signature || !item.timestamp) {
   throw new Error('Missing rawBody/signature/timestamp for callback');
 }
-const url = 'https://hurled-gerbil-promptly.ngrok-free.dev/api/webhooks/n8n/callback';
+const url = 'https://aiwebsite-five.vercel.app/api/webhooks/n8n/callback';
 const response = await this.helpers.httpRequest({
   method: 'POST',
   url,

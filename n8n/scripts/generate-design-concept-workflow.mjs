@@ -136,7 +136,7 @@ const wf = {
       position: [1040, 120],
       parameters: {
         method: "POST",
-        url: "https://hurled-gerbil-promptly.ngrok-free.dev/api/webhooks/n8n/callback",
+        url: "https://aiwebsite-five.vercel.app/api/webhooks/n8n/callback",
         sendHeaders: true,
         headerParameters: {
           parameters: [

@@ -15,7 +15,7 @@ const signCode = fs.readFileSync(
 );
 
 const CALLBACK_URL =
-  "https://hurled-gerbil-promptly.ngrok-free.dev/api/webhooks/n8n/callback";
+  "https://aiwebsite-five.vercel.app/api/webhooks/n8n/callback";
 const driveCredId =
   process.env.AIWP_GOOGLE_DRIVE_OAUTH_CREDENTIAL_ID || "eo6LLunBSAz0exP7";
 
