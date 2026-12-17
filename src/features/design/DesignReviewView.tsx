@@ -1521,7 +1521,7 @@ export function DesignReviewView({ mode }: Props) {
           allowScrollButtonsMobile
           sx={{ borderBottom: 1, borderColor: "divider" }}
         >
-          <Tab label="Claude Design" value="claude" />
+          <Tab label="Dedicated Design" value="claude" />
           <Tab label="Grok Designs" value="grok" />
         </Tabs>
       ) : null}
