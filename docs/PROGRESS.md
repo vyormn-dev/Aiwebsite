@@ -1,38 +1,50 @@
 # Progress
 
 **Project:** AI-Powered Website Production Platform  
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-19
 
 ---
 
 ## Current phase
 
-**ADR-046 — Design Review ingest from Grok callbacks** — Signed design callbacks verify the shared HMAC secret without requiring `N8N_BASE_URL`. The 18 Dec departmental-store designs were recovered onto Design Review after production callbacks were rejected.
+**Sidebar navigation speed** — Agency and portal menu changes stay on the same screens and actions, with less waiting between routes.
 
 ---
 
 ## Completed features (this slice)
 
-- `POST /api/webhooks/n8n/callback` accepts Grok design callbacks when HMAC is configured
-- Outbound n8n triggers still require `N8N_BASE_URL` + HMAC
-- Recovered six Drive designs for `Meeting_2026-12-18_1429` into `design_concepts`
+- Sidebar route changes show the existing loading skeleton immediately
+- Agency and portal menu links prefetch in production
+- Request gating verifies the session JWT and reuses a short-lived role lookup
+- Design Review lists concept metadata first, then loads preview HTML for the visible boxes
+- Existing review, approve, reject, download, and isolation behaviour is unchanged
 
 ## Files modified (AIwebsite)
 
-- `src/lib/n8n/config.ts`
-- `src/lib/n8n/config.test.ts`
-- `src/services/n8n/n8nIntegrationService.ts`
+- `src/middleware.ts`
+- `src/lib/auth/{accessProfile,session}.ts`
+- `src/components/shell/{SideNav,AppShell.test}.tsx`
+- `src/app/(agency)/loading.tsx`
+- `src/app/portal/loading.tsx`
+- `src/app/api/v1/design-concepts/route.ts`
+- `src/services/design/designConceptService.ts`
+- `src/features/design/DesignReviewView.tsx`
+- `src/lib/design/designConceptSummary.ts`
+- `src/lib/auth/accessProfile.cache.test.ts`
+- `src/lib/design/designConceptSummary.test.ts`
 - `docs/{PROGRESS,DECISIONS,API_CONTRACTS}.md`
 
 ## Tests executed
 
-- `npx vitest run src/lib/n8n/config.test.ts src/lib/n8n/signing.test.ts src/services/n8n/n8nIntegrationService.test.ts`
+- `npx vitest run src/components/shell/AppShell.test.tsx src/lib/auth/accessProfile.cache.test.ts src/lib/design/designConceptSummary.test.ts`
+- `npx tsc --noEmit`
+- Signed-in local check: Dashboard, Clients, Signup requests, and Design Review (Grok Designs and Dedicated Design) still open from the sidebar. After the first visit, route changes were about 50–170 ms.
 
 ## Remaining issues
 
-- Production Vercel is missing `N8N_WEBHOOK_HMAC_SECRET`, so the next meeting callback will still be rejected until that secret is restored
-- Refresh Design Review to see the departmental-store batch
+- Production will pick this up after the next deploy
+- Confirm signed-in sidebar clicks on the live admin console after deploy
 
 ## Next
 
-Restore `N8N_WEBHOOK_HMAC_SECRET` on the Vercel production project, then run one new transcript and confirm Design Review updates automatically.
+Verify signed-in Dashboard, Clients, Signup requests, and Design Review navigation after deploy.

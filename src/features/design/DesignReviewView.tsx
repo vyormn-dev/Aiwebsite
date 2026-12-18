@@ -110,6 +110,66 @@ type DesignConcept = {
   wordpress_edit_url?: string | null;
 };
 
+const HEAVY_CONCEPT_FIELDS = [
+  "prototype_html",
+  "desktop_preview_data_url",
+  "mobile_preview_data_url",
+  "production_html",
+  "production_css",
+  "production_javascript",
+  "wordpress_custom_html",
+  "wordpress_package",
+] as const;
+
+function conceptHasPreviewPayload(item: DesignConcept) {
+  return Boolean(
+    item.prototype_html?.trim() ||
+      item.desktop_preview_data_url ||
+      item.mobile_preview_data_url ||
+      item.production_html?.trim() ||
+      item.wordpress_custom_html?.trim() ||
+      item.wordpress_package?.html?.trim() ||
+      item.wordpress_package?.custom_html?.trim(),
+  );
+}
+
+function mergeConceptRows(
+  incoming: DesignConcept[],
+  previous: DesignConcept[],
+): DesignConcept[] {
+  const previousById = new Map(previous.map((row) => [row.id, row]));
+  return incoming.map((row) => {
+    const prev = previousById.get(row.id);
+    if (!prev) return row;
+    if (conceptHasPreviewPayload(row)) return { ...prev, ...row };
+    if (
+      prev.content_hash === row.content_hash &&
+      prev.status === row.status &&
+      conceptHasPreviewPayload(prev)
+    ) {
+      const kept = { ...row } as DesignConcept & Record<string, unknown>;
+      for (const field of HEAVY_CONCEPT_FIELDS) {
+        kept[field] = prev[field] as never;
+      }
+      return kept;
+    }
+    return { ...prev, ...row };
+  });
+}
+
+function visibleConceptIds(list: DesignConcept[], selectedId: string) {
+  const batch = pickParallelBatch(list);
+  const ids = new Set<string>();
+  for (const provider of AGENT_COLUMNS) {
+    const grok = batch.byProvider[provider];
+    const api = batch.byApiProvider[provider];
+    if (grok) ids.add(grok.id);
+    if (api) ids.add(api.id);
+  }
+  if (selectedId) ids.add(selectedId);
+  return [...ids];
+}
+
 type Props = {
   /** Agency list can include all clients; portal is scoped server-side. */
   mode: "agency" | "portal";
@@ -1337,23 +1397,64 @@ export function DesignReviewView({ mode }: Props) {
   /** Default Grok so the existing 3-box review remains the landing view. */
   const [reviewTab, setReviewTab] = React.useState<DesignReviewTab>("grok");
 
+  const itemsRef = React.useRef(items);
+  const selectedIdRef = React.useRef(selectedId);
+  React.useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+  React.useEffect(() => {
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
+
   const load = React.useCallback(async (options?: { quiet?: boolean }) => {
     if (!options?.quiet) {
       setLoading(true);
       setLoadError(null);
     }
     try {
-      const res = await fetch("/api/v1/design-concepts?limit=60");
+      const res = await fetch("/api/v1/design-concepts?limit=60&summary=1");
       const body = await res.json();
       if (!res.ok) throw new Error(body?.error?.message ?? "Failed to load");
       const list = (body.items ?? []) as DesignConcept[];
-      setItems(list);
+      const mergedSummary = mergeConceptRows(list, itemsRef.current);
+      setItems(mergedSummary);
       setLoadError(null);
-      setSelectedId((prev) => {
-        if (prev && list.some((i) => i.id === prev)) return prev;
-        const reviewable = list.find((i) => isReviewable(i.status));
-        return reviewable?.id ?? list[0]?.id ?? "";
-      });
+      const nextSelected =
+        selectedIdRef.current &&
+        mergedSummary.some((i) => i.id === selectedIdRef.current)
+          ? selectedIdRef.current
+          : (mergedSummary.find((i) => isReviewable(i.status))?.id ??
+            mergedSummary[0]?.id ??
+            "");
+      setSelectedId(nextSelected);
+
+      const detailIds = visibleConceptIds(mergedSummary, nextSelected).filter(
+        (id) => {
+          const item = mergedSummary.find((row) => row.id === id);
+          if (!item) return false;
+          if (conceptHasPreviewPayload(item) && !isGeneratingStatus(item.status)) {
+            return false;
+          }
+          return true;
+        },
+      );
+      if (detailIds.length) {
+        const detailRes = await fetch(
+          `/api/v1/design-concepts?ids=${detailIds.join(",")}`,
+        );
+        const detailBody = await detailRes.json();
+        if (!detailRes.ok) {
+          throw new Error(detailBody?.error?.message ?? "Failed to load");
+        }
+        const details = (detailBody.items ?? []) as DesignConcept[];
+        const detailsById = new Map(details.map((item) => [item.id, item]));
+        setItems((prev) =>
+          prev.map((row) => {
+            const detail = detailsById.get(row.id);
+            return detail ? { ...row, ...detail } : row;
+          }),
+        );
+      }
     } finally {
       if (!options?.quiet) setLoading(false);
     }

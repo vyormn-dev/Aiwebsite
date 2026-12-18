@@ -182,8 +182,24 @@ export async function attachImageData(
     return {
       ...page,
       assets,
-      html: embedAssets(page.html, assets),
-      css: embedAssets(page.css, assets),
+    };
+  }).map((page, _index, allPages) => {
+    // Keep each image once. Repeating base64 inside every page HTML made the
+    // plugin payload too large for Figma to parse.
+    const seen = new Set<string>();
+    for (const earlier of allPages) {
+      if (earlier === page) break;
+      for (const asset of earlier.assets) {
+        if (asset.base64) seen.add(asset.url);
+      }
+    }
+    return {
+      ...page,
+      assets: page.assets.map((asset) =>
+        asset.base64 && seen.has(asset.url)
+          ? { ...asset, base64: null }
+          : asset,
+      ),
     };
   });
 }

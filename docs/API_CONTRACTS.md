@@ -151,6 +151,7 @@ Resolve queue items (transcript linking, conflicts).
 
 ### `GET /api/v1/design-concepts`
 Agency: optional `clientId` filter. Portal: scoped to membership client. Returns design concept rows (previews may be stub until live design + renderer). Rows include `provider` / `model` / `ai_backend` (`api` = Grok automation personal-key Claude Design tab; `cursor` = Grok Designs).
+Optional `summary=1` omits preview HTML/images for the list. Optional `ids` (comma-separated UUIDs, max 20) returns the full rows for those concepts after the same agency/portal isolation check.
 
 ### `POST /api/v1/design-concepts/:conceptId/decide`
 Body: `{ decision: "approved"|"rejected", contentHash, feedback? }`.  

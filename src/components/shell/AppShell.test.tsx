@@ -11,6 +11,7 @@ const nav = vi.hoisted(() => ({ pathname: "/dashboard" }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => nav.pathname,
+  useRouter: () => ({ prefetch: vi.fn() }),
 }));
 
 vi.mock("next/link", () => ({
@@ -21,11 +22,16 @@ vi.mock("next/link", () => ({
   }: {
     href: string;
     children: ReactNode;
-  }) => (
-    <a href={href} {...props}>
-      {children}
-    </a>
-  ),
+    prefetch?: boolean;
+  }) => {
+    const { prefetch, ...rest } = props;
+    void prefetch;
+    return (
+      <a href={href} {...rest}>
+        {children}
+      </a>
+    );
+  },
 }));
 
 vi.mock("@/features/auth/actions", () => ({

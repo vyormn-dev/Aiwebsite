@@ -10,6 +10,7 @@ import {
 } from "@/lib/design/providerRotation";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { applySurgicalHtmlRevision } from "@/lib/design/surgicalHtmlRevision";
+import { stripDesignConceptSummary } from "@/lib/design/designConceptSummary";
 import { isN8nConfigured, N8N_WEBHOOK_PATHS } from "@/lib/n8n/config";
 import { triggerWorkflowAsync } from "@/services/n8n/n8nIntegrationService";
 import type { Database } from "@/types/database";
@@ -299,6 +300,15 @@ function hydrateDesignConceptRow(
   };
 }
 
+/** Drop preview HTML/images so Design Review can list and poll without freezing navigation. */
+export function toDesignConceptSummary(
+  row: DesignConceptRow,
+): DesignConceptRow & Record<string, unknown> {
+  return stripDesignConceptSummary(
+    hydrateDesignConceptRow(row) as DesignConceptRow & Record<string, unknown>,
+  ) as DesignConceptRow & Record<string, unknown>;
+}
+
 /**
  * Finish generating revisions that are actually simple rename/add-nav edits.
  * Caps work so Design Review list stays fast.
@@ -407,16 +417,22 @@ async function recoverStuckSurgicalRevisions(
 export async function listDesignConcepts(input: {
   clientId?: string;
   limit?: number;
+  summary?: boolean;
+  ids?: string[];
 }): Promise<DesignConceptRow[]> {
   const supabase = getSupabaseServiceClient();
+  const summary = Boolean(input.summary) && !input.ids?.length;
   let query = supabase
     .from("design_concepts")
     .select("*")
     .order("created_at", { ascending: false })
-    .limit(input.limit ?? 50);
+    .limit(input.ids?.length ? input.ids.length : (input.limit ?? 50));
 
   if (input.clientId) {
     query = query.eq("client_id", input.clientId);
+  }
+  if (input.ids?.length) {
+    query = query.in("id", input.ids);
   }
 
   const { data, error } = await query;
@@ -425,25 +441,29 @@ export async function listDesignConcepts(input: {
       cause: error,
     });
   }
-  const rows = ((data ?? []) as DesignConceptRow[]).map((row) =>
+  const hydrated = ((data ?? []) as DesignConceptRow[]).map((row) =>
     hydrateDesignConceptRow(row),
   ) as DesignConceptRow[];
 
-  const hasStuck = rows.some((row) =>
+  const hasStuck = hydrated.some((row) =>
     ["generating", "queued", "rendering"].includes(row.status),
   );
-  if (!hasStuck) return rows;
-
-  try {
-    return await Promise.race([
-      recoverStuckSurgicalRevisions(rows),
-      new Promise<DesignConceptRow[]>((resolve) => {
-        setTimeout(() => resolve(rows), 2500);
-      }),
-    ]);
-  } catch {
-    return rows;
+  let rows = hydrated;
+  if (hasStuck) {
+    try {
+      rows = await Promise.race([
+        recoverStuckSurgicalRevisions(hydrated),
+        new Promise<DesignConceptRow[]>((resolve) => {
+          setTimeout(() => resolve(hydrated), 2500);
+        }),
+      ]);
+    } catch {
+      rows = hydrated;
+    }
   }
+
+  if (!summary) return rows;
+  return rows.map((row) => toDesignConceptSummary(row)) as DesignConceptRow[];
 }
 
 export async function getDesignConcept(

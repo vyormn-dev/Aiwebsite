@@ -358,7 +358,7 @@ describe("figma export tokens and access", () => {
     expect(verifyExportToken(token, SECRET, 1_000).conceptId).toBe(CONCEPT_ID);
   });
 
-  it("loads a shared image once and embeds it into every page", async () => {
+  it("loads a shared image once and keeps page HTML small", async () => {
     const warnings: string[] = [];
     let fetches = 0;
     const pages = await attachImageData(
@@ -386,9 +386,9 @@ describe("figma export tokens and access", () => {
     );
     expect(fetches).toBe(1);
     expect(pages[0].assets[0].base64).toBe(PNG.toString("base64"));
-    expect(pages[1].assets[0].base64).toBe(PNG.toString("base64"));
-    expect(pages[0].html).toContain("data:image/png;base64,");
-    expect(pages[0].html).not.toContain("https://cdn.example.com/shared.jpg");
+    expect(pages[1].assets[0].base64).toBeNull();
+    expect(pages[0].html).toContain("https://cdn.example.com/shared.jpg");
+    expect(pages[0].html).not.toContain("data:image/png;base64,");
     expect(warnings).toEqual([]);
   });
 

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { loadAccessProfile } from "@/lib/auth/accessProfile";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import type { AppRole, Profile } from "@/types/database";
@@ -11,7 +12,7 @@ export type SessionUser = {
   role: AppRole | null;
 };
 
-export async function getSessionUser(): Promise<SessionUser | null> {
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const supabase = await getSupabaseServerClient();
   if (!supabase) {
     return null;
@@ -41,4 +42,4 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     profile: typed,
     role,
   };
-}
+});

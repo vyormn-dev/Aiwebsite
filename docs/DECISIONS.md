@@ -172,6 +172,7 @@
 ### ADR-046 — Claude Design tab = personal API keys via Grok automation
 - **Decision:** Design generation for Design Review is **Grok automation** in the meeting-transcript project (`grok/aiwp-design.mjs`), not n8n AIWP-53. **Grok Designs** = three Cursor/Grok `--finalize` variants (`cursor-*`, `ai_backend=cursor`). **Claude Design** = personal keys via `--personal-api` (`ai_backend=api`: Anthropic + OpenAI + Gemini when keys are set). Design Review shows matching three-box layouts per tab. Approve/reject/download unchanged. Do not route this path through n8n.
 - **Callback ingest:** `POST /api/webhooks/n8n/callback` verifies the shared HMAC secret only. Outbound n8n triggers still require `N8N_BASE_URL`. Grok design callbacks must land on Design Review even when n8n is unused for this path.
+- **Figma export payload:** `POST /api/figma-export` with an export token returns page HTML with original image URLs and attaches each image’s base64 once. The importer inlines those images while rendering. Embedding every image into every page made the JSON too large for the Figma plugin to parse, which surfaced as “This export has no pages.”
 - **Status:** Accepted
 - **Pending live verification:** Update live Grok Automation instructions from `AIWP-53-webhook.md`; set Cloud Agent secrets for Anthropic/OpenAI/Gemini; one transcript → Claude Design shows personal-key boxes alongside Grok Designs.
 
@@ -216,6 +217,12 @@
 - **Decision:** SSRF protection; restrict outbound integration requests to approved destinations where applicable; block unauthorised private-network access; validate redirects and resolved addresses. Upload size limits, MIME validation, malware scanning, and quarantine; files unavailable for processing until security checks complete.
 - **Status:** Accepted
 - **Pending selection:** Concrete malware scanner product/integration.
+
+---
+
+### ADR-022 — Fast authenticated sidebar navigation
+- **Decision:** Keep role redirects in request gating, but make each sidebar navigation cheap: verify the session JWT, cache the profile role briefly for gating, prefetch agency/portal routes, and show the existing loading skeleton immediately. Design Review lists metadata first and loads preview HTML only for the visible concepts. APIs and layouts still resolve the live session and role before returning data.
+- **Status:** Accepted
 
 ---
 

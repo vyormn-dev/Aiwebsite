@@ -10,6 +10,22 @@ import { AppError } from "@/lib/errors";
 const querySchema = z.object({
   clientId: z.string().uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
+  summary: z
+    .enum(["1", "true", "0", "false"])
+    .optional()
+    .transform((value) => value === "1" || value === "true"),
+  ids: z
+    .string()
+    .optional()
+    .transform((value) =>
+      value
+        ? value
+            .split(",")
+            .map((id) => id.trim())
+            .filter(Boolean)
+        : undefined,
+    )
+    .pipe(z.array(z.string().uuid()).max(20).optional()),
 });
 
 export async function GET(request: Request) {
@@ -23,15 +39,21 @@ export async function GET(request: Request) {
     const query = querySchema.parse({
       clientId: url.searchParams.get("clientId") ?? undefined,
       limit: url.searchParams.get("limit") ?? undefined,
+      summary: url.searchParams.get("summary") ?? undefined,
+      ids: url.searchParams.get("ids") ?? undefined,
     });
+
+    const listInput = {
+      clientId: query.clientId,
+      limit: query.limit,
+      summary: query.summary,
+      ids: query.ids,
+    };
 
     if (isAgencyRole(session.role)) {
       await requireAgencySession();
       return jsonOk({
-        items: await listDesignConcepts({
-          clientId: query.clientId,
-          limit: query.limit,
-        }),
+        items: await listDesignConcepts(listInput),
       });
     }
 
@@ -39,8 +61,8 @@ export async function GET(request: Request) {
       const portal = await requirePortalSession();
       return jsonOk({
         items: await listDesignConcepts({
+          ...listInput,
           clientId: portal.clientId,
-          limit: query.limit,
         }),
       });
     }

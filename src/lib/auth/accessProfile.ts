@@ -13,6 +13,12 @@ export type AccessProfile =
   | { status: "missing" }
   | { status: "unavailable" };
 
+const ACCESS_CACHE_TTL_MS = 30_000;
+const accessCache = new Map<
+  string,
+  { expires: number; value: AccessProfile }
+>();
+
 /**
  * Role for a user id already verified with Supabase Auth.
  * Uses the service role because hosted `authenticated` may lack table GRANT
@@ -40,4 +46,34 @@ export async function loadAccessProfile(userId: string): Promise<AccessProfile> 
   if (!data || !isAppRole(data.role)) return { status: "missing" };
   if (!data.is_active) return { status: "inactive" };
   return { status: "ready", role: data.role };
+}
+
+/**
+ * Short-lived role cache for request gating. Authoritative session reads still
+ * call `loadAccessProfile` so login and API checks stay current.
+ */
+export async function loadAccessProfileCached(
+  userId: string,
+): Promise<AccessProfile> {
+  const cached = accessCache.get(userId);
+  if (cached && cached.expires > Date.now()) {
+    return cached.value;
+  }
+
+  const value = await loadAccessProfile(userId);
+  if (value.status !== "unavailable") {
+    accessCache.set(userId, {
+      expires: Date.now() + ACCESS_CACHE_TTL_MS,
+      value,
+    });
+  }
+  return value;
+}
+
+export function clearAccessProfileCache(userId?: string) {
+  if (userId) {
+    accessCache.delete(userId);
+    return;
+  }
+  accessCache.clear();
 }

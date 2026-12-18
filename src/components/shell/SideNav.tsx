@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import {
   Avatar,
@@ -76,9 +76,16 @@ function DrawerContent({
   userRole,
 }: Omit<SideNavProps, "mobileOpen">) {
   const pathname = usePathname();
+  const router = useRouter();
   const [accountAnchor, setAccountAnchor] = React.useState<null | HTMLElement>(
     null,
   );
+
+  React.useEffect(() => {
+    for (const item of items) {
+      router.prefetch(item.href);
+    }
+  }, [items, router]);
   const mainItems = items.filter((item) => !item.href.endsWith("/settings"));
   const secondaryItems = items.filter((item) => item.href.endsWith("/settings"));
 
@@ -91,6 +98,7 @@ function DrawerContent({
           <ListItemButton
             component={Link}
             href={item.href}
+            prefetch
             selected={selected}
             onClick={onClose}
             sx={{
