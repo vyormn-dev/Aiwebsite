@@ -425,16 +425,21 @@ function PreviewFrame(props: {
     viewport,
   );
   const generating = isGeneratingStatus(item.status);
+  const waitingForPreview =
+    !useHtmlPreview &&
+    !previewUrl &&
+    !generating &&
+    ["ready", "awaiting_approval", "approved"].includes(item.status);
   const frameHeight = fullscreen
     ? "100%"
     : viewport === "mobile"
-      ? { xs: 360, md: 420 }
-      : { xs: 320, md: 400 };
+      ? { xs: 420, md: 520 }
+      : { xs: 380, md: 540 };
   const skeletonHeight = fullscreen
     ? "70%"
     : viewport === "mobile"
-      ? 360
-      : 320;
+      ? 420
+      : 380;
 
   return (
     <Box
@@ -461,8 +466,8 @@ function PreviewFrame(props: {
             height: fullscreen
               ? "100%"
               : viewport === "mobile"
-                ? { xs: 400, md: 460 }
-                : { xs: 340, md: 400 },
+                ? { xs: 440, md: 540 }
+                : { xs: 400, md: 560 },
             mx: "auto",
             bgcolor: "#ffffff",
             border: 1,
@@ -501,7 +506,7 @@ function PreviewFrame(props: {
             objectFit: "contain",
           }}
         />
-      ) : generating ? (
+      ) : generating || waitingForPreview ? (
         <Stack
           spacing={1.5}
           sx={{ width: "100%", p: { xs: 2, sm: 2.5 } }}
@@ -517,7 +522,7 @@ function PreviewFrame(props: {
           <Stack direction="row" spacing={1} alignItems="center" justifyContent="center">
             <CircularProgress size={16} />
             <Typography variant="body2" color="text.secondary">
-              Generating preview…
+              {generating ? "Generating preview…" : "Loading preview…"}
             </Typography>
           </Stack>
         </Stack>
@@ -741,17 +746,14 @@ function DesignAgentBox(props: {
   return (
     <>
       <Paper variant="outlined" sx={{ overflow: "hidden", height: "100%" }}>
-        <Box sx={{ px: 2, pt: 2, pb: 1.5 }}>
-          <Stack
-            direction="row"
-            spacing={1}
-            justifyContent="space-between"
-            alignItems="flex-start"
-            flexWrap="wrap"
-            useFlexGap
-          >
-            <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Typography variant="h6" component="h2" gutterBottom noWrap>
+        <Box sx={{ px: 2.5, pt: 2.5, pb: 2 }}>
+          <Stack spacing={1.75}>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography
+                variant="h6"
+                component="h2"
+                sx={{ lineHeight: 1.35, mb: item.summary ? 0.75 : 0 }}
+              >
                 {displayTitle}
               </Typography>
               {item.summary ? (
@@ -759,102 +761,96 @@ function DesignAgentBox(props: {
                   variant="body2"
                   color="text.secondary"
                   sx={{
-                    mb: 1,
                     display: "-webkit-box",
-                    WebkitLineClamp: 2,
+                    WebkitLineClamp: 3,
                     WebkitBoxOrient: "vertical",
                     overflow: "hidden",
+                    lineHeight: 1.5,
                   }}
                 >
                   {safeDisplayText(item.summary, "")}
                 </Typography>
               ) : null}
-              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                <StatusChip status={item.status} />
-                <Chip
-                  size="small"
-                  label={`Approval: ${item.approval_status || "pending"}`}
-                  variant="outlined"
-                />
-                {isGeneratingStatus(item.status) ? (
-                  <Chip size="small" color="info" label="Processing…" />
-                ) : null}
-              </Stack>
-              {isGeneratingStatus(item.status) ? (
-                <LinearProgress sx={{ mt: 1.25, borderRadius: 1 }} />
-              ) : null}
-              <Stack
-                direction="row"
-                spacing={1.5}
-                flexWrap="wrap"
-                useFlexGap
-                sx={{ mt: 1 }}
-              >
-                {item.client_email ? (
-                  <Typography variant="caption" color="text.secondary">
-                    Client · {item.client_email}
-                  </Typography>
-                ) : null}
-                <Typography variant="caption" color="text.secondary">
-                  Version · {versionLabel(item)}
-                </Typography>
-                {generatedAt ? (
-                  <Typography variant="caption" color="text.secondary">
-                    Generated · {generatedAt}
-                  </Typography>
-                ) : null}
-              </Stack>
+            </Box>
 
-              <Box
-                sx={{
-                  mt: 1.5,
-                  p: 1.5,
-                  borderRadius: 2,
-                  border: 1,
-                  borderColor: "primary.main",
-                  bgcolor: (theme) =>
-                    theme.palette.mode === "dark"
-                      ? "rgba(74, 134, 247, 0.14)"
-                      : "rgba(37, 99, 235, 0.08)",
-                }}
-              >
-                <Stack direction="row" spacing={1} alignItems="flex-start">
-                  <AutoAwesomeOutlinedIcon color="primary" sx={{ mt: 0.25 }} />
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography
-                      variant="overline"
-                      color="primary"
-                      fontWeight={700}
-                      letterSpacing={0.6}
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+              <StatusChip status={item.status} />
+              <Chip
+                size="small"
+                label={`Approval: ${item.approval_status || "pending"}`}
+                variant="outlined"
+              />
+              {isGeneratingStatus(item.status) ? (
+                <Chip size="small" color="info" label="Processing…" />
+              ) : null}
+            </Stack>
+            {isGeneratingStatus(item.status) ? (
+              <LinearProgress sx={{ borderRadius: 1 }} />
+            ) : null}
+
+            <Stack spacing={0.5}>
+              {item.client_email ? (
+                <Typography variant="body2" color="text.secondary">
+                  Client · {item.client_email}
+                </Typography>
+              ) : null}
+              <Typography variant="body2" color="text.secondary">
+                Version · {versionLabel(item)}
+              </Typography>
+              {generatedAt ? (
+                <Typography variant="body2" color="text.secondary">
+                  Generated · {generatedAt}
+                </Typography>
+              ) : null}
+            </Stack>
+
+            <Box
+              sx={{
+                p: 1.75,
+                borderRadius: 2,
+                border: 1,
+                borderColor: "primary.main",
+                bgcolor: (theme) =>
+                  theme.palette.mode === "dark"
+                    ? "rgba(74, 134, 247, 0.14)"
+                    : "rgba(37, 99, 235, 0.08)",
+              }}
+            >
+              <Stack direction="row" spacing={1.25} alignItems="flex-start">
+                <AutoAwesomeOutlinedIcon color="primary" sx={{ mt: 0.25 }} />
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography
+                    variant="overline"
+                    color="primary"
+                    fontWeight={700}
+                    letterSpacing={0.6}
+                  >
+                    AI agent used
+                  </Typography>
+                  <Typography variant="subtitle1" fontWeight={700}>
+                    {agentInfo.agent}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Model version:{" "}
+                    <Box
+                      component="span"
+                      sx={{
+                        fontWeight: 700,
+                        color: "text.primary",
+                        fontFamily:
+                          "ui-monospace, SFMono-Regular, Menlo, monospace",
+                      }}
                     >
-                      AI agent used
-                    </Typography>
-                    <Typography variant="subtitle1" fontWeight={700}>
-                      {agentInfo.agent}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      Model version:{" "}
-                      <Box
-                        component="span"
-                        sx={{
-                          fontWeight: 700,
-                          color: "text.primary",
-                          fontFamily:
-                            "ui-monospace, SFMono-Regular, Menlo, monospace",
-                        }}
-                      >
-                        {agentInfo.model}
-                      </Box>
-                    </Typography>
-                  </Box>
-                </Stack>
-              </Box>
+                      {agentInfo.model}
+                    </Box>
+                  </Typography>
+                </Box>
+              </Stack>
             </Box>
 
             {isReviewable(item.status) ? (
-              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+              <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap>
                 <Button
-                  size="small"
                   variant="contained"
                   color="success"
                   disabled={busy}
@@ -864,7 +860,6 @@ function DesignAgentBox(props: {
                   Approve
                 </Button>
                 <Button
-                  size="small"
                   variant="outlined"
                   color="error"
                   disabled={busy}
@@ -888,12 +883,12 @@ function DesignAgentBox(props: {
 
         <Box
           sx={{
-            px: 1.5,
-            py: 1,
+            px: 2,
+            py: 1.25,
             display: "flex",
             flexWrap: "wrap",
             alignItems: "center",
-            gap: 1,
+            gap: 1.25,
             bgcolor: "action.hover",
             borderBottom: 1,
             borderColor: "divider",
@@ -996,7 +991,7 @@ function DesignAgentBox(props: {
           </Tooltip>
         </Box>
 
-        <Box sx={{ p: 1.5 }}>
+        <Box sx={{ p: 2 }}>
           <PreviewFrame item={item} viewport={viewport} />
         </Box>
 
@@ -1419,6 +1414,7 @@ export function DesignReviewView({ mode }: Props) {
       const mergedSummary = mergeConceptRows(list, itemsRef.current);
       setItems(mergedSummary);
       setLoadError(null);
+      if (!options?.quiet) setLoading(false);
       const nextSelected =
         selectedIdRef.current &&
         mergedSummary.some((i) => i.id === selectedIdRef.current)
@@ -1639,7 +1635,7 @@ export function DesignReviewView({ mode }: Props) {
           <Box
             sx={{
               display: "grid",
-              gap: 2,
+              gap: 2.5,
               gridTemplateColumns: {
                 xs: "1fr",
                 lg: "repeat(3, minmax(0, 1fr))",
@@ -1682,7 +1678,7 @@ export function DesignReviewView({ mode }: Props) {
         <Box
           sx={{
             display: "grid",
-            gap: 2,
+            gap: 2.5,
             gridTemplateColumns: {
               xs: "1fr",
               lg: "repeat(3, minmax(0, 1fr))",

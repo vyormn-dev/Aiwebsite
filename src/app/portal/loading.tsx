@@ -1,7 +1,7 @@
 "use client";
 
-import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
+import { RouteLoading } from "@/components/ui/RouteLoading";
 
 export default function PortalLoading() {
-  return <LoadingSkeleton variant="page" />;
+  return <RouteLoading />;
 }

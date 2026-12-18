@@ -7,44 +7,36 @@
 
 ## Current phase
 
-**Sidebar navigation speed** — Agency and portal menu changes stay on the same screens and actions, with less waiting between routes.
+**Design Review layout** — The review cards are easier to read, and the same approve, reject, preview, and download actions remain in place.
 
 ---
 
 ## Completed features (this slice)
 
-- Sidebar route changes show the existing loading skeleton immediately
-- Agency and portal menu links prefetch in production
-- Request gating verifies the session JWT and reuses a short-lived role lookup
-- Design Review lists concept metadata first, then loads preview HTML for the visible boxes
-- Existing review, approve, reject, download, and isolation behaviour is unchanged
+- Design Review titles and summaries are no longer cut off beside the action buttons
+- Approve and Reject sit on their own row under the design details
+- Preview frames are taller so more of each website is visible
+- Ready designs show a loading preview until HTML arrives, instead of an empty “not ready” message
+- Fast sidebar changes no longer flash a loading skeleton immediately
 
 ## Files modified (AIwebsite)
 
-- `src/middleware.ts`
-- `src/lib/auth/{accessProfile,session}.ts`
-- `src/components/shell/{SideNav,AppShell.test}.tsx`
+- `src/features/design/DesignReviewView.tsx`
+- `src/components/ui/RouteLoading.tsx`
 - `src/app/(agency)/loading.tsx`
 - `src/app/portal/loading.tsx`
-- `src/app/api/v1/design-concepts/route.ts`
-- `src/services/design/designConceptService.ts`
-- `src/features/design/DesignReviewView.tsx`
-- `src/lib/design/designConceptSummary.ts`
-- `src/lib/auth/accessProfile.cache.test.ts`
-- `src/lib/design/designConceptSummary.test.ts`
-- `docs/{PROGRESS,DECISIONS,API_CONTRACTS}.md`
+- `docs/{PROGRESS,DECISIONS}.md`
 
 ## Tests executed
 
-- `npx vitest run src/components/shell/AppShell.test.tsx src/lib/auth/accessProfile.cache.test.ts src/lib/design/designConceptSummary.test.ts`
 - `npx tsc --noEmit`
-- Signed-in local check: Dashboard, Clients, Signup requests, and Design Review (Grok Designs and Dedicated Design) still open from the sidebar. After the first visit, route changes were about 50–170 ms.
+- `npx eslint` on the Design Review and loading files
+- Signed-in local check: Grok Designs and Dedicated Design cards, Approve dialog cancel, Desktop/Mobile preview, and sidebar navigation to Clients
 
 ## Remaining issues
 
-- Production will pick this up after the next deploy
-- Confirm signed-in sidebar clicks on the live admin console after deploy
+- Live site still has the previous Design Review layout until this change is deployed
 
 ## Next
 
-Verify signed-in Dashboard, Clients, Signup requests, and Design Review navigation after deploy.
+Deploy when you want to review the calmer Design Review layout on the live admin console.

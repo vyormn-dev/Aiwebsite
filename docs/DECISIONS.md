@@ -224,6 +224,10 @@
 - **Decision:** Keep role redirects in request gating, but make each sidebar navigation cheap: verify the session JWT, cache the profile role briefly for gating, prefetch agency/portal routes, and show the existing loading skeleton immediately. Design Review lists metadata first and loads preview HTML only for the visible concepts. APIs and layouts still resolve the live session and role before returning data.
 - **Status:** Accepted
 
+### ADR-023 — Calmer Design Review layout
+- **Decision:** Keep the three-box Design Review flow and the same approve, reject, preview, expand, Figma, PNG, and PDF actions. Give each card more room: full titles, stacked metadata, a separate action row, and a taller preview. Delay the route loading skeleton briefly so fast menu changes do not flash.
+- **Status:** Accepted
+
 ---
 
 ## Pending live verification (account-specific)
