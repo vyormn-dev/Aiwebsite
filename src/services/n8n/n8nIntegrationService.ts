@@ -11,7 +11,9 @@ import {
 } from "@/lib/n8n/signing";
 import {
   N8N_WEBHOOK_PATHS,
+  getCallbackHmacSecret,
   getN8nConfig,
+  isCallbackHmacConfigured,
   isN8nConfigured,
 } from "@/lib/n8n/config";
 import { claimReplayKey } from "@/lib/n8n/replay";
@@ -180,11 +182,14 @@ export async function verifyAndParseCallback(input: {
   signature: string | null;
   timestamp: string | null;
 }): Promise<WorkflowCallback> {
-  if (!isN8nConfigured()) {
-    throw new AppError("NOT_CONFIGURED", "n8n integration is not_configured.");
+  if (!isCallbackHmacConfigured()) {
+    throw new AppError(
+      "NOT_CONFIGURED",
+      "Callback HMAC secret is not_configured.",
+    );
   }
 
-  const config = getN8nConfig();
+  const hmacSecret = getCallbackHmacSecret();
   if (!input.signature || !input.timestamp) {
     throw new AppError("UNAUTHORIZED", "Missing signature or timestamp.");
   }
@@ -199,7 +204,7 @@ export async function verifyAndParseCallback(input: {
   }
 
   const ok = verifySignature({
-    secret: config.hmacSecret,
+    secret: hmacSecret,
     timestamp: input.timestamp,
     rawBody: input.rawBody,
     signature: input.signature,

@@ -1395,10 +1395,10 @@ export function DesignReviewView({ mode }: Props) {
   );
 
   React.useEffect(() => {
-    if (!anyGenerating) return;
     const timer = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
       void load({ quiet: true }).catch(() => undefined);
-    }, 4000);
+    }, anyGenerating ? 4000 : 15000);
     return () => window.clearInterval(timer);
   }, [anyGenerating, load]);
 

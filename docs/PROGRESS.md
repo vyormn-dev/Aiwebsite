@@ -1,57 +1,38 @@
 # Progress
 
 **Project:** AI-Powered Website Production Platform  
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-18
 
 ---
 
 ## Current phase
 
-**ADR-046 — Claude Design tab personal keys via Grok automation** — Claude Design shows ChatGPT / Claude / Gemini from personal API keys (`--personal-api` in meeting-transcript Grok automation). Grok Designs stays Cursor-only. n8n is not used for this design path.
+**ADR-046 — Design Review ingest from Grok callbacks** — Signed design callbacks verify the shared HMAC secret without requiring `N8N_BASE_URL`. The 18 Dec departmental-store designs were recovered onto Design Review after production callbacks were rejected.
 
 ---
 
 ## Completed features (this slice)
 
-- AIwebsite Design Review: Claude Design tab three-box layout for `ai_backend=api`
-- Grok Designs filtering excludes personal-key concepts
-- Shared `inferDesignAiBackend` for create/hydrate/callback paths
-- Meeting-transcript Grok: `--personal-api` runs Anthropic + OpenAI + Gemini (skip missing keys)
-- Job/wake flags `runPersonalApi` + `personalApiProviders`
-- Automation docs (`AIWP-53-webhook.md`, README, instructions) updated for `--personal-api`
-- ADR-046 corrected to Grok automation (not n8n)
+- `POST /api/webhooks/n8n/callback` accepts Grok design callbacks when HMAC is configured
+- Outbound n8n triggers still require `N8N_BASE_URL` + HMAC
+- Recovered six Drive designs for `Meeting_2026-12-18_1429` into `design_concepts`
 
 ## Files modified (AIwebsite)
 
-- `src/lib/design/providerRotation.ts`
-- `src/lib/design/providerRotation.test.ts`
-- `src/services/design/designConceptService.ts`
-- `src/features/design/DesignReviewView.tsx`
-- `docs/{PROGRESS,DECISIONS,N8N_WORKFLOWS,API_CONTRACTS}.md`
-
-## Files modified (meeting transcript — design runtime)
-
-- `grok/aiwp-design.mjs`
-- `grok/lib/config.mjs`
-- `grok/lib/env.mjs`
-- `grok/lib/jobs.mjs`
-- `grok/aiwp-accept-webhook-job.mjs`
-- `grok/verify-cutover.mjs`
-- `grok/automations/*`
-- `grok/jobs/_automation_instructions.txt`
-- `grok/scripts/push-vercel-env.mjs`
+- `src/lib/n8n/config.ts`
+- `src/lib/n8n/config.test.ts`
+- `src/services/n8n/n8nIntegrationService.ts`
+- `docs/{PROGRESS,DECISIONS,API_CONTRACTS}.md`
 
 ## Tests executed
 
-- `npx vitest run src/lib/design/providerRotation.test.ts src/services/design/designConceptService.test.ts`
-- `node --check` on modified meeting-transcript grok scripts
+- `npx vitest run src/lib/n8n/config.test.ts src/lib/n8n/signing.test.ts src/services/n8n/n8nIntegrationService.test.ts`
 
 ## Remaining issues
 
-- Paste updated instructions into live Grok Automation (AIWP-53 webhook)
-- Ensure Cloud Agent secrets include `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`
-- Run one transcript → confirm Claude Design three personal-key boxes + Grok Designs unchanged
+- Production Vercel is missing `N8N_WEBHOOK_HMAC_SECRET`, so the next meeting callback will still be rejected until that secret is restored
+- Refresh Design Review to see the departmental-store batch
 
 ## Next
 
-Update live automation prompt; wake one job; verify Design Review tabs.
+Restore `N8N_WEBHOOK_HMAC_SECRET` on the Vercel production project, then run one new transcript and confirm Design Review updates automatically.

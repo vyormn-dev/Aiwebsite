@@ -24,28 +24,50 @@ export type N8nRuntimeConfig = {
   maxTriggerAttempts: number;
 };
 
-export function isN8nConfigured(): boolean {
+function parseN8nEnv() {
   const env = getServerEnv();
-  const parsed = n8nEnvSchema.safeParse({
+  return n8nEnvSchema.safeParse({
     N8N_BASE_URL: process.env.N8N_BASE_URL,
     N8N_WEBHOOK_HMAC_SECRET: env.N8N_WEBHOOK_HMAC_SECRET,
     N8N_TRIGGER_TIMEOUT_MS: process.env.N8N_TRIGGER_TIMEOUT_MS,
     N8N_MAX_TRIGGER_ATTEMPTS: process.env.N8N_MAX_TRIGGER_ATTEMPTS,
   });
+}
+
+export function isN8nConfigured(): boolean {
+  const parsed = parseN8nEnv();
   if (!parsed.success) {
     return false;
   }
   return Boolean(parsed.data.N8N_BASE_URL && parsed.data.N8N_WEBHOOK_HMAC_SECRET);
 }
 
+/**
+ * Inbound signed callbacks (n8n or Grok design automation) only need the
+ * shared HMAC secret. `N8N_BASE_URL` is required for outbound n8n triggers.
+ */
+export function isCallbackHmacConfigured(): boolean {
+  try {
+    getCallbackHmacSecret();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function getCallbackHmacSecret(): string {
+  const secret = getServerEnv().N8N_WEBHOOK_HMAC_SECRET;
+  if (!secret || secret.length < 16) {
+    throw new AppError(
+      "NOT_CONFIGURED",
+      "Callback HMAC secret is not_configured.",
+    );
+  }
+  return secret;
+}
+
 export function getN8nConfig(): N8nRuntimeConfig {
-  const env = getServerEnv();
-  const parsed = n8nEnvSchema.safeParse({
-    N8N_BASE_URL: process.env.N8N_BASE_URL,
-    N8N_WEBHOOK_HMAC_SECRET: env.N8N_WEBHOOK_HMAC_SECRET,
-    N8N_TRIGGER_TIMEOUT_MS: process.env.N8N_TRIGGER_TIMEOUT_MS,
-    N8N_MAX_TRIGGER_ATTEMPTS: process.env.N8N_MAX_TRIGGER_ATTEMPTS,
-  });
+  const parsed = parseN8nEnv();
 
   if (
     !parsed.success ||

@@ -267,7 +267,7 @@ Agency-authenticated. Accepts a job asynchronously; returns **202** with `workfl
 Body: `eventType`, `idempotencyKey`, optional `clientId` / `projectId` / `jobId` / `workflowPath`, `payload`.
 
 ### `POST /api/webhooks/n8n/callback`
-Signed n8n → Next.js callback. Requires `x-aiwp-signature`, `x-aiwp-timestamp` (and uses correlation header). Verifies HMAC, timestamp skew, replay keys; updates `workflow_runs` / `workflow_events`.
+Signed callback from n8n or Grok design automation. Requires `x-aiwp-signature`, `x-aiwp-timestamp` (and uses correlation header). Verifies HMAC (`N8N_WEBHOOK_HMAC_SECRET`), timestamp skew, replay keys; updates `workflow_runs` / `workflow_events`. Inbound verification does not require `N8N_BASE_URL`.
 
 Design Phase 1 (`design.concept.from_client_drive_transcript`): creates/updates `design_concepts` with Drive transcript metadata, PNG/SVG previews, `status=awaiting_approval`, and stores `n8n_resume_url` for Phase 2. Resolves client by email when `client_id` is absent.
 
