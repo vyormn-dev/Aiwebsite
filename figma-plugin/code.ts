@@ -24,8 +24,10 @@ interface DesignNode {
   text?: string;
   fontSize?: number;
   lineHeight?: number | null;
+  letterSpacing?: number;
   color?: Rgba;
   textAlign?: string;
+  textAutoResize?: string;
   fontCandidates?: FontName[];
   background?: Rgba | null;
   radius?: number | number[];
@@ -77,7 +79,9 @@ interface Scene {
   characters?: string;
   fontSize?: number;
   lineHeight?: { unit: string; value: number } | unknown;
+  letterSpacing?: { unit: string; value: number } | unknown;
   textAlignHorizontal?: string;
+  textAutoResize?: string;
 }
 
 interface ImportMessage {
@@ -303,6 +307,9 @@ async function createNode(
       if (spec.lineHeight && spec.lineHeight > 0) {
         text.lineHeight = { unit: "PIXELS", value: spec.lineHeight };
       }
+      if (typeof spec.letterSpacing === "number" && spec.letterSpacing !== 0) {
+        text.letterSpacing = { unit: "PIXELS", value: spec.letterSpacing };
+      }
       const align = spec.textAlign;
       text.textAlignHorizontal =
         align === "center"
@@ -319,9 +326,23 @@ async function createNode(
           opacity: spec.color ? spec.color.a : 1,
         },
       ];
-      text.resize(Math.max(1, spec.width || 100), Math.max(1, spec.height || spec.fontSize || 16));
+      const autoResize =
+        spec.textAutoResize === "WIDTH_AND_HEIGHT" || spec.textAutoResize === "HEIGHT"
+          ? spec.textAutoResize
+          : "NONE";
+      if (autoResize === "WIDTH_AND_HEIGHT") {
+        text.textAutoResize = "WIDTH_AND_HEIGHT";
+      } else {
+        text.resize(Math.max(1, spec.width || 100), Math.max(1, spec.height || spec.fontSize || 16));
+        text.textAutoResize = autoResize;
+      }
       parent.appendChild(text);
       place(text, spec, parentAuto);
+      if (autoResize === "WIDTH_AND_HEIGHT") {
+        text.textAutoResize = "WIDTH_AND_HEIGHT";
+      } else if (autoResize === "HEIGHT") {
+        text.textAutoResize = "HEIGHT";
+      }
       progress.created += 1;
       return;
     }

@@ -1,42 +1,39 @@
 # Progress
 
 **Project:** AI-Powered Website Production Platform  
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-21
 
 ---
 
 ## Current phase
 
-**Design Review layout** — The review cards are easier to read, and the same approve, reject, preview, and download actions remain in place.
+**Figma export layout** — The live AI Website Importer keeps the Design Review structure at the selected viewport.
 
 ---
 
 ## Completed features (this slice)
 
-- Design Review titles and summaries are no longer cut off beside the action buttons
-- Approve and Reject sit on their own row under the design details
-- Preview frames are taller so more of each website is visible
-- Ready designs show a loading preview until HTML arrives, instead of an empty “not ready” message
-- Fast sidebar changes no longer flash a loading skeleton immediately
+- Figma import places layers from the measured browser layout, including flex and grid pages
+- Single-line labels such as nav links and buttons stay on one line
+- Headlines keep their letter spacing so body text no longer overlaps the title
+- Measurement locks the page to the selected Desktop, Tablet, or Mobile width and waits for fonts and images
+- Design Review preview, approve, reject, PNG, PDF, and export-token flow are unchanged
 
-## Files modified (AIwebsite)
+## Files modified
 
-- `src/features/design/DesignReviewView.tsx`
-- `src/components/ui/RouteLoading.tsx`
-- `src/app/(agency)/loading.tsx`
-- `src/app/portal/loading.tsx`
+- `D:\Projects\AI Website Importer\{convert.js,code.ts,code.js,ui.js,ui.html,manifest.json}`
 - `docs/{PROGRESS,DECISIONS}.md`
 
 ## Tests executed
 
-- `npx tsc --noEmit`
-- `npx eslint` on the Design Review and loading files
-- Signed-in local check: Grok Designs and Dedicated Design cards, Approve dialog cancel, Desktop/Mobile preview, and sidebar navigation to Clients
+- `npm run build` in `D:\Projects\AI Website Importer`
+- Measured the ProWeb 365 export at 1440, 768, and 390 and compared reconstructed pages with the browser layout
+- Reimported ProWeb 365 in Figma desktop as Desktop 1440 (`Website design concept v3`) and Mobile 390 (`Website design concept v4`)
 
 ## Remaining issues
 
-- Live site still has the previous Design Review layout until this change is deployed
+- Run **AI Website Importer** marked Development, then close and reopen it after a rebuild so Figma loads the new plugin files
 
 ## Next
 
-Deploy when you want to review the calmer Design Review layout on the live admin console.
+Use the same Export to Figma flow and compare a new import with Design Review at the matching viewport.

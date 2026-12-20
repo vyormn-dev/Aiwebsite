@@ -32,7 +32,7 @@ Run that from this directory after changing `code.ts`. It uses the TypeScript co
 
 ## Network
 
-Local imports can call `http://localhost:3000`. For any other app URL, add that exact origin to `networkAccess.allowedDomains` in `manifest.json` and import the manifest again. Image bytes are downloaded by the app, which rejects private and non-HTTPS URLs.
+Local imports can call `http://localhost:3000`. For any other app URL, add that exact origin to `networkAccess.allowedDomains` in `manifest.json` and import the manifest again. Google Fonts hosts are already listed so the plugin can measure the same type as Design Review. Image bytes are downloaded by the app, which rejects private and non-HTTPS URLs. After plugin changes, import `figma-plugin/manifest.json` again.
 
 ## Signing secret
 

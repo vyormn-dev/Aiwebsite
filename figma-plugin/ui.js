@@ -112,23 +112,48 @@ function renderSrcdoc(srcdoc, width) {
     iframe.setAttribute("aria-hidden", "true");
     iframe.style.width = width + "px";
     iframe.style.height = "8000px";
+    iframe.style.overflow = "hidden";
+    iframe.setAttribute("scrolling", "no");
     const timer = setTimeout(() => {
       iframe.remove();
       reject(new Error("The page took too long to render."));
     }, 20000);
     iframe.onload = () => {
-      requestAnimationFrame(() => {
+      const doc = iframe.contentDocument;
+      const finish = () => {
         requestAnimationFrame(() => {
-          clearTimeout(timer);
-          const doc = iframe.contentDocument;
-          if (!doc || !doc.body) {
-            iframe.remove();
-            reject(new Error("The page could not be rendered."));
-            return;
-          }
-          resolve({ doc: doc, iframe: iframe });
+          requestAnimationFrame(() => {
+            clearTimeout(timer);
+            if (!doc || !doc.body) {
+              iframe.remove();
+              reject(new Error("The page could not be rendered."));
+              return;
+            }
+            const contentHeight = Math.max(
+              doc.body.scrollHeight || 0,
+              doc.documentElement ? doc.documentElement.scrollHeight : 0,
+              800,
+            );
+            iframe.style.height = Math.min(20000, contentHeight + 40) + "px";
+            requestAnimationFrame(() => resolve({ doc: doc, iframe: iframe }));
+          });
         });
-      });
+      };
+      const fontsReady =
+        doc && doc.fonts && doc.fonts.ready
+          ? doc.fonts.ready.catch(() => undefined)
+          : Promise.resolve();
+      const images = doc ? Array.prototype.slice.call(doc.images || []) : [];
+      const imagesReady = Promise.all(
+        images.map((img) => {
+          if (img.complete) return Promise.resolve();
+          return new Promise((resolveImage) => {
+            img.onload = () => resolveImage();
+            img.onerror = () => resolveImage();
+          });
+        }),
+      );
+      Promise.all([fontsReady, imagesReady]).then(finish, finish);
     };
     iframe.srcdoc = srcdoc;
     document.body.appendChild(iframe);

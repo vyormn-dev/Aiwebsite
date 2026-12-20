@@ -41,7 +41,16 @@ const { extractDesignTree, prepareSrcdoc, fontCandidates, isSafeAssetUrl: plugin
         layoutMode?: string;
         itemSpacing?: number;
         shadow?: { y: number; blur: number } | null;
-        children?: Array<{ type: string; text?: string; fontSize?: number; fontWeight?: number }>;
+        textAutoResize?: string;
+        letterSpacing?: number;
+        children?: Array<{
+          type: string;
+          text?: string;
+          fontSize?: number;
+          fontWeight?: number;
+          textAutoResize?: string;
+          letterSpacing?: number;
+        }>;
       }>;
       warnings: string[];
     };
@@ -75,8 +84,25 @@ function concept(overrides: Partial<ConceptRecord> = {}): ConceptRecord {
 function findNode(
   node: { type: string; name?: string; text?: string; children?: unknown[] },
   predicate: (node: { type: string; name?: string; text?: string }) => boolean,
-): { type: string; name?: string; text?: string; fontSize?: number; fontWeight?: number; children?: unknown[] } | null {
-  if (predicate(node)) return node as { type: string; name?: string; text?: string };
+): {
+  type: string;
+  name?: string;
+  text?: string;
+  fontSize?: number;
+  fontWeight?: number;
+  textAutoResize?: string;
+  letterSpacing?: number;
+  children?: unknown[];
+} | null {
+  if (predicate(node)) {
+    return node as {
+      type: string;
+      name?: string;
+      text?: string;
+      textAutoResize?: string;
+      letterSpacing?: number;
+    };
+  }
   const children = (node.children || []) as Array<{ type: string; name?: string; text?: string; children?: unknown[] }>;
   for (const child of children) {
     const found = findNode(child, predicate);
@@ -441,6 +467,7 @@ describe("html to figma tree", () => {
       390,
     );
     expect(doc).toContain("width=390");
+    expect(doc).toContain("width:390px!important");
     expect(doc).not.toContain("<script");
     expect(doc).not.toContain("onclick");
     expect(doc).toContain("aiwp-figma-reveal");
@@ -484,6 +511,32 @@ describe("html to figma tree", () => {
     expect(JSON.stringify(tree)).not.toContain("127.0.0.1");
   });
 
+  it("keeps flex headers on measured positions and lets single-line labels size to their text", () => {
+    document.body.innerHTML = `
+      <header style="display:flex;justify-content:space-between;align-items:center;width:800px;height:68px;">
+        <a class="logo" style="font-weight:800;letter-spacing:-0.64px;font-size:16px;">ProWeb 365</a>
+        <nav style="display:flex;gap:18px;align-items:center;">
+          <a href="#home" style="font-size:15px;">Home</a>
+          <a href="#services" style="font-size:15px;">Services</a>
+        </nav>
+      </header>
+      <h1 style="font-size:56px;line-height:64px;letter-spacing:-2.24px;width:520px;height:192px;">Strategy, operations, and a digital front door that converts.</h1>
+    `;
+    const tree = extractDesignTree(document, document.body, {
+      pageName: "Home",
+      viewportWidth: 1440,
+    });
+    const header = tree.children.find((child) => child.name === "Header");
+    expect(header?.layoutMode).toBe("NONE");
+    const home = findNode(tree, (node) => node.text === "Home");
+    expect(home?.type).toBe("TEXT");
+    expect(home?.textAutoResize).toBe("WIDTH_AND_HEIGHT");
+    const heading = findNode(tree, (node) => Boolean(node.text && node.text.indexOf("Strategy") === 0));
+    expect(heading?.type).toBe("TEXT");
+    expect(heading?.textAutoResize).toBe("HEIGHT");
+    expect(heading?.letterSpacing).toBe(-2.24);
+  });
+
   it("falls back to Inter when a font is missing and limits huge trees", () => {
     expect(fontCandidates("Nope", "Bold").map((font) => `${font.family} ${font.style}`)).toContain(
       "Inter Regular",
@@ -511,6 +564,13 @@ describe("html to figma tree", () => {
     for (const kind of ["FRAME", "TEXT", "RECTANGLE", "ELLIPSE", "IMAGE", "SVG"]) {
       expect(code).toContain(kind);
     }
+    expect(code).toContain("textAutoResize");
+    expect(code).toContain("letterSpacing");
     expect(code).not.toContain(".remove(");
+    const uiSource = readFileSync(path.join(here, "../../../figma-plugin/ui.js"), "utf8");
+    expect(uiSource).toContain("doc.fonts.ready");
+    expect(uiSource).toContain("scrolling");
+    const uiHtml = readFileSync(path.join(here, "../../../figma-plugin/ui.html"), "utf8");
+    expect(uiHtml).toContain("Layout importer 2");
   });
 });

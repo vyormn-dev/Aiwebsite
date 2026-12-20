@@ -228,6 +228,11 @@
 - **Decision:** Keep the three-box Design Review flow and the same approve, reject, preview, expand, Figma, PNG, and PDF actions. Give each card more room: full titles, stacked metadata, a separate action row, and a taller preview. Delay the route loading skeleton briefly so fast menu changes do not flash.
 - **Status:** Accepted
 
+### ADR-024 — Figma import keeps measured page layout
+- **Decision:** The live importer at `D:\Projects\AI Website Importer` rebuilds each page from browser-measured boxes and absolute positions. It does not convert CSS flex into Figma auto-layout, because that dropped `space-between` headers and wrapped tight labels. Single-line text sizes to its glyphs, multi-line text keeps the measured width and letter spacing, and measurement locks html/body to the selected viewport width, hides scrollbars, and waits for fonts and images. Google Fonts domains are allowed so Inter matches the dashboard preview. Design Review preview and the export API stay the same.
+- **Status:** Accepted
+- **Live verification (2026-12-21):** ProWeb 365 ChatGPT concept imported in Figma desktop as Desktop 1440 and Mobile 390. Header, hero, buttons, metrics, and cards matched the measured review layout.
+
 ---
 
 ## Pending live verification (account-specific)

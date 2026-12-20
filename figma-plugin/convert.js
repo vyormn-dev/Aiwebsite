@@ -107,7 +107,13 @@
       '<meta name="viewport" content="width=' +
       width +
       '">' +
-      '<style id="aiwp-export-css">html,body{margin:0;}' +
+      '<style id="aiwp-export-css">html,body{margin:0;width:' +
+      width +
+      "px!important;min-width:" +
+      width +
+      "px!important;max-width:" +
+      width +
+      "px!important;overflow-x:hidden!important;}" +
       safeCss +
       "</style>" +
       reveal;
@@ -189,7 +195,8 @@
 
   function fontStyleName(weight, italic) {
     let base = "Regular";
-    if (weight >= 700) base = "Bold";
+    if (weight >= 800) base = "Extra Bold";
+    else if (weight >= 700) base = "Bold";
     else if (weight >= 600) base = "Semi Bold";
     else if (weight >= 500) base = "Medium";
     else if (weight <= 300) base = "Light";
@@ -201,6 +208,7 @@
     const fam = family || "Inter";
     const list = [
       { family: fam, style: style },
+      { family: fam, style: style === "Extra Bold" || style === "Extra Bold Italic" ? "Bold" : "Regular" },
       { family: fam, style: "Regular" },
       { family: "Inter", style: style },
       { family: "Inter", style: "Regular" },
@@ -229,16 +237,45 @@
       else if (parseFloat(cs.lineHeight)) lineHeight = Math.round(parseFloat(cs.lineHeight) * fontSize);
     }
     const align = String(cs.textAlign || "left").toLowerCase();
+    const letterSpacing =
+      cs.letterSpacing && cs.letterSpacing !== "normal" ? round(parsePx(cs.letterSpacing)) : 0;
     return {
       fontSize: fontSize,
       fontFamily: family,
       fontStyle: style,
       fontWeight: weight,
       lineHeight: lineHeight,
+      letterSpacing: letterSpacing,
       color: parseColor(cs.color) || { r: 0, g: 0, b: 0, a: 1 },
       textAlign: align === "center" || align === "right" || align === "justify" ? align : "left",
       fontCandidates: fontCandidates(family, style),
     };
+  }
+
+  function textAutoResizeFor(text, height, props) {
+    if (String(text || "").indexOf("\n") !== -1) return "HEIGHT";
+    const line = props.lineHeight || props.fontSize * 1.35;
+    if (height > 0 && height > line * 1.55) return "HEIGHT";
+    return "WIDTH_AND_HEIGHT";
+  }
+
+  function applyTextSpec(node, text, props, height) {
+    const autoResize = textAutoResizeFor(text, height, props);
+    node.text = text;
+    node.fontSize = props.fontSize;
+    node.fontFamily = props.fontFamily;
+    node.fontStyle = props.fontStyle;
+    node.fontWeight = props.fontWeight;
+    node.lineHeight = props.lineHeight;
+    node.letterSpacing = props.letterSpacing;
+    node.color = props.color;
+    node.textAlign = props.textAlign;
+    node.fontCandidates = props.fontCandidates;
+    node.textAutoResize = autoResize;
+    if (autoResize === "HEIGHT") {
+      node.width = round(Math.max(node.width + 4, 8));
+    }
+    return node;
   }
 
   function radii(el, cs, width, height) {
@@ -459,38 +496,28 @@
       if (text && (paint || node.children.length)) {
         if (state.count < MAX_NODES) {
           state.count += 1;
-          node.children.unshift({
-            type: "TEXT",
-            name: clip(text, 60),
-            x: node.padding.left,
-            y: node.padding.top,
-            width: Math.max(8, node.width - node.padding.left - node.padding.right),
-            height: Math.max(props.fontSize, node.height - node.padding.top - node.padding.bottom),
-            text: text,
-            fontSize: props.fontSize,
-            fontFamily: props.fontFamily,
-            fontStyle: props.fontStyle,
-            fontWeight: props.fontWeight,
-            lineHeight: props.lineHeight,
-            color: props.color,
-            textAlign: props.textAlign,
-            fontCandidates: props.fontCandidates,
-            children: [],
-          });
+          const textHeight = Math.max(props.fontSize, node.height - node.padding.top - node.padding.bottom);
+          const textNode = applyTextSpec(
+            {
+              type: "TEXT",
+              name: clip(text, 60),
+              x: node.padding.left,
+              y: node.padding.top,
+              width: Math.max(8, node.width - node.padding.left - node.padding.right),
+              height: textHeight,
+              children: [],
+            },
+            text,
+            props,
+            textHeight,
+          );
+          node.children.unshift(textNode);
         }
       } else if (text && !node.children.length) {
         node.type = "TEXT";
-        node.text = text;
-        node.fontSize = props.fontSize;
-        node.fontFamily = props.fontFamily;
-        node.fontStyle = props.fontStyle;
-        node.fontWeight = props.fontWeight;
-        node.lineHeight = props.lineHeight;
-        node.color = props.color;
-        node.textAlign = props.textAlign;
-        node.fontCandidates = props.fontCandidates;
         if (node.width < 1) node.width = Math.min(viewportWidth || 720, 720);
         if (node.height < 1) node.height = Math.max(props.fontSize * 1.4, 16);
+        applyTextSpec(node, text, props, node.height);
       }
 
       if (!text && !paint && !node.children.length) return null;
@@ -506,23 +533,15 @@
         node.type = isCircle(node.width, node.height, node.radius) ? "ELLIPSE" : "RECTANGLE";
       }
 
+      // Keep the browser-measured boxes. Figma auto-layout ignores CSS
+      // space-between, grid tracks, and wrapping, which pulled imported pages
+      // away from the Design Review preview.
       if ((cs.display === "grid" || cs.display === "inline-grid") && node.type === "FRAME") {
         warn(state, node.name + ": CSS grid was placed with absolute positions.");
       }
       const flex = cs.display === "flex" || cs.display === "inline-flex";
-      const dir = cs.flexDirection;
       if (flex && node.type === "FRAME" && node.children.length) {
-        const outOfFlow = Array.prototype.some.call(kids, function (child) {
-          const p = getComputedStyle(child).position;
-          return p === "absolute" || p === "fixed";
-        });
-        if (dir === "row-reverse" || dir === "column-reverse" || cs.flexWrap === "wrap" || outOfFlow) {
-          warn(state, node.name + ": flex layout was placed with absolute positions.");
-        } else if (dir === "row" || dir === "column") {
-          node.layoutMode = dir === "row" ? "HORIZONTAL" : "VERTICAL";
-          const gap = dir === "row" ? cs.columnGap || cs.gap : cs.rowGap || cs.gap;
-          node.itemSpacing = round(parsePx(gap === "normal" ? cs.gap : gap));
-        }
+        warn(state, node.name + ": flex layout was placed with absolute positions.");
       }
 
       let maxW = node.width;
