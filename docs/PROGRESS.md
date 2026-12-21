@@ -7,41 +7,47 @@
 
 ## Current phase
 
-**Design Review visual redesign** — Design Review uses a clearer header, client selector, tabs, and concept cards. Existing review actions and data loading stay the same.
+**Design Review live update** — When a client design job is queued, Design Review shows a loading bar for that client mail and refreshes until the new designs are ready. Existing review actions stay the same.
 
 ---
 
 ## Completed features (this slice)
 
-- Redesigned Design Review presentation around the reference dashboard layout
-- Kept the existing Client mail dropdown, latest-client default, Dedicated Design, and Grok Designs tabs
-- Restyled the three concept cards with status, model, preview, approve/reject, PNG, PDF, and Figma controls
-- Added a frontend-only Grid / List switch
-- Scoped light and dark colors to Design Review
+- Queued Grok design jobs notify the dashboard with a signed `running` callback before generation starts
+- Design Review shows a loading bar while any client mail still has designs in progress
+- The page keeps refreshing until those designs are ready, then they appear under the matching client mail
+- A start signal does not reuse or downgrade a finished design
+- Client mail dropdown, latest-client default, Dedicated Design, Grok Designs, approve/reject, previews, PNG, PDF, Figma, and Grid/List are unchanged
 
 ## Files modified
 
 - `src/features/design/DesignReviewView.tsx`
-- `src/features/design/DesignReviewChrome.tsx`
-- `src/features/design/designReviewAppearance.ts`
-- `src/features/design/designReviewAppearance.test.ts`
-- `src/features/design/FigmaExportButton.tsx`
-- `docs/{PROGRESS,DECISIONS}.md`
+- `src/lib/design/designPreviewGroups.ts`
+- `src/lib/design/designPreviewGroups.test.ts`
+- `src/lib/design/designConceptCallbackReuse.ts`
+- `src/lib/design/designConceptCallbackReuse.test.ts`
+- `src/services/design/designConceptService.ts`
+- `docs/{PROGRESS,DECISIONS,API_CONTRACTS}.md`
+- Meeting-transcript `grok/aiwp-design.mjs` (outside this repo)
 
 ## Tests executed
 
-- `npx eslint` on the Design Review redesign files
+- `npx vitest run src/lib/design/designConceptCallbackReuse.test.ts src/lib/design/designPreviewGroups.test.ts`
+- `npx eslint` on the Design Review loading-bar files (pre-existing `prefer-const` remains in `designConceptService.ts`)
 - `npm run typecheck`
-- `npm test` — 206 passed; 1 pre-existing failure in `functionalChecklist.test.ts` (`expected 55 to be 49` n8n workflows)
+- `npm test` — 210 passed; 1 pre-existing failure in `functionalChecklist.test.ts` (`expected 55 to be 49` n8n workflows)
 - `npm run build`
-- Local Design Review: client selection, both tabs, desktop/mobile preview, full screen, approve/reject dialogs, PNG, PDF, Figma export, Grid/List, notifications, and light/dark mode
+- Local Design Review: latest client, client switching, both tabs, approve dialog, Grid/List, light/dark mode, and portal Design Review
+- Loading bar stayed hidden because no design was currently generating
 
 ## Remaining issues
 
-- Shared sidebar and global theme were left unchanged because they are used on every page
+- Live loading depends on the updated meeting-transcript queue script and a reachable `APP_BASE_URL`
+- Local dashboard will not show production callbacks until that script posts to the same app URL
 - Project-wide `npm run lint` still fails on a pre-existing `prefer-const` error in `src/services/design/designConceptService.ts`
 - Pre-existing SideNav/ColorModeToggle hydration overlay remains
+- A design job that never finishes can leave a generating row and keep the loading bar visible
 
 ## Next
 
-Open Design Review, confirm the latest client is selected, then review Dedicated Design and Grok Designs.
+Queue a new client design run, keep Design Review open, and confirm the loading bar names that mail until the new designs appear under it.

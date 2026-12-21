@@ -81,6 +81,7 @@ import {
 import {
   conceptsForDesignPreviewAccount,
   listDesignPreviewAccounts,
+  pendingDesignAccountEmails,
   resolveDesignPreviewAccount,
 } from "@/lib/design/designPreviewGroups";
 
@@ -1583,6 +1584,10 @@ export function DesignReviewView({ mode }: Props) {
     () => listDesignPreviewAccounts(items),
     [items],
   );
+  const pendingMails = React.useMemo(
+    () => pendingDesignAccountEmails(items),
+    [items],
+  );
   const reviewItems = React.useMemo(
     () => conceptsForDesignPreviewAccount(items, selectedClientMail),
     [items, selectedClientMail],
@@ -1784,6 +1789,31 @@ export function DesignReviewView({ mode }: Props) {
         <Alert severity="success" onClose={() => setNotice(null)}>
           {notice}
         </Alert>
+      ) : null}
+
+      {!loadError && pendingMails.length ? (
+        <Paper
+          variant="outlined"
+          sx={{
+            px: { xs: 2, md: 2.5 },
+            py: 1.75,
+            borderRadius: 3,
+            borderColor: tokens.border,
+            bgcolor: tokens.card,
+            boxShadow: tokens.shadow,
+          }}
+        >
+          <Stack spacing={1}>
+            <Typography variant="subtitle2" sx={{ color: tokens.text, fontWeight: 700 }}>
+              Updating designs for {pendingMails.join(", ")}
+            </Typography>
+            <Typography variant="body2" sx={{ color: tokens.muted }}>
+              The page refreshes automatically until the new website designs are
+              ready under that client mail.
+            </Typography>
+            <LinearProgress sx={{ borderRadius: 1 }} />
+          </Stack>
+        </Paper>
       ) : null}
 
       {!loading && !loadError && clientMails.length && selectedClientMail ? (

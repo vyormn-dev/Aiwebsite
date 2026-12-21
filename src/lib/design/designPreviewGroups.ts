@@ -7,6 +7,7 @@ export type DesignPreviewConcept = {
   drive_transcript_file_id?: string | null;
   drive_transcript_file_name?: string | null;
   meeting_id?: string | null;
+  status?: string | null;
 };
 
 export type DesignPreviewAccount = {
@@ -77,6 +78,24 @@ export function listDesignPreviewAccounts(
     .sort(
       (a, b) => (Date.parse(b.latestAt) || 0) - (Date.parse(a.latestAt) || 0),
     );
+}
+
+export function isPendingDesignStatus(status: string | null | undefined) {
+  const value = String(status || "")
+    .trim()
+    .toLowerCase();
+  return value === "queued" || value === "generating" || value === "rendering";
+}
+
+export function pendingDesignAccountEmails(
+  items: DesignPreviewConcept[],
+): string[] {
+  const emails = new Set<string>();
+  for (const item of items) {
+    if (!isPendingDesignStatus(item.status)) continue;
+    emails.add(designPreviewAccountLabel(designPreviewAccountKey(item.client_email)));
+  }
+  return [...emails];
 }
 
 export function resolveDesignPreviewAccount(

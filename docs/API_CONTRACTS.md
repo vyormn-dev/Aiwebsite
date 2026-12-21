@@ -272,6 +272,8 @@ Signed callback from n8n or Grok design automation. Requires `x-aiwp-signature`,
 
 Design Phase 1 (`design.concept.from_client_drive_transcript`): creates/updates `design_concepts` with Drive transcript metadata, PNG/SVG previews, `status=awaiting_approval`, and stores `n8n_resume_url` for Phase 2. Resolves client by email when `client_id` is absent.
 
+A queued Grok design job may first post `status: "running"` with `create_if_missing: true` so Design Review can show that client mail while generation is in progress. That start callback creates or reuses a `generating` row and must not downgrade a finished design. The later `succeeded` callback updates the same transcript/provider/backend row with HTML and previews. Start and finished callbacks use different idempotency keys.
+
 ### Outbound from app to n8n
 Next.js posts the standard envelope to `N8N_BASE_URL/webhook/{path}` with the same HMAC headers. Retry capped by `N8N_MAX_TRIGGER_ATTEMPTS`; per-attempt timeout `N8N_TRIGGER_TIMEOUT_MS`.
 

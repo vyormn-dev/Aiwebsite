@@ -176,6 +176,14 @@
 - **Status:** Accepted
 - **Pending live verification:** Update live Grok Automation instructions from `AIWP-53-webhook.md`; set Cloud Agent secrets for Anthropic/OpenAI/Gemini; one transcript → Claude Design shows personal-key boxes alongside Grok Designs.
 
+### ADR-047 — Design Review loading while a queued design job runs
+- **Date:** 2026-12-21
+- **Decision:** After a design job is queued, Grok automation posts a best-effort signed `status: "running"` callback for each queued provider slot (`create_if_missing: true`). The dashboard creates or reuses a `generating` concept so Design Review can show that client mail immediately. Design Review shows a loading bar for mails with queued/generating/rendering designs and keeps its existing poll (4s while generating, 15s otherwise). The selected mail does not auto-switch. A `running` callback must not reuse or downgrade `ready`, `awaiting_approval`, or `approved` concepts. Queue success does not fail if the start notify fails. Start and finished callbacks use different idempotency keys.
+- **Rationale:** Design Review only sees a client after a `design_concepts` row exists. Finished callbacks previously created that row only when HTML was ready, so the page could not show progress when a new Drive client folder was created.
+- **Alternatives considered:** Watch Google Drive from the dashboard; auto-switch the selected mail when a new run starts.
+- **Status:** Accepted
+- **Pending live verification:** One new client Drive transcript queues, Design Review shows the loading bar for that mail, then the finished designs appear under the same mail.
+
 ### ADR-012 — n8n hosting
 - **Decision:** Self-hosted n8n with Docker for development and recommended production. Persistent storage and secure configuration. Importable workflow JSON. Credential manager for external API keys.
 - **Status:** Accepted

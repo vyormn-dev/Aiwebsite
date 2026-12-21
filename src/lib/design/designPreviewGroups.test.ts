@@ -4,6 +4,7 @@ import {
   conceptsForDesignPreviewAccount,
   designPreviewAccountKey,
   listDesignPreviewAccounts,
+  pendingDesignAccountEmails,
   resolveDesignPreviewAccount,
   type DesignPreviewConcept,
 } from "./designPreviewGroups";
@@ -76,6 +77,23 @@ describe("design preview mail accounts", () => {
     expect(resolveDesignPreviewAccount(items, "mtahasheikh750@gmail.com")).toBe(
       "mtahasheikh750@gmail.com",
     );
+  });
+
+  it("lists client mails that still have designs in progress", () => {
+    expect(
+      pendingDesignAccountEmails([
+        concept({
+          id: "ready",
+          client_email: "info@proweb365.com",
+          status: "ready",
+        }),
+        concept({
+          id: "pending",
+          client_email: "new-client@example.com",
+          status: "generating",
+        }),
+      ]),
+    ).toEqual(["new-client@example.com"]);
   });
 
   it("keeps designs with no mail account under Unassigned", () => {

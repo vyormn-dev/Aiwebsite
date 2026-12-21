@@ -11,6 +11,10 @@ import {
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { applySurgicalHtmlRevision } from "@/lib/design/surgicalHtmlRevision";
 import { stripDesignConceptSummary } from "@/lib/design/designConceptSummary";
+import {
+  canReuseDesignConceptForCallback,
+  shouldIgnoreRunningDesignCallback,
+} from "@/lib/design/designConceptCallbackReuse";
 import { isN8nConfigured, N8N_WEBHOOK_PATHS } from "@/lib/n8n/config";
 import { triggerWorkflowAsync } from "@/services/n8n/n8nIntegrationService";
 import type { Database } from "@/types/database";
@@ -1027,9 +1031,9 @@ export async function applyDesignConceptWorkflowCallback(input: {
 
     const canReuseExisting =
       Boolean(existingByTranscript?.id) &&
-      existingByTranscript?.status &&
-      !["rejected", "failed", "approved"].includes(
-        String(existingByTranscript.status),
+      canReuseDesignConceptForCallback(
+        existingByTranscript?.status,
+        input.status,
       ) &&
       result.force_new_version !== true;
 
@@ -1253,6 +1257,14 @@ export async function applyDesignConceptWorkflowCallback(input: {
   }
 
   if (input.status === "running") {
+    const { data: current } = await supabase
+      .from("design_concepts")
+      .select("status")
+      .eq("id", conceptId)
+      .maybeSingle();
+    if (shouldIgnoreRunningDesignCallback(current?.status)) {
+      return;
+    }
     await supabase
       .from("design_concepts")
       .update({
