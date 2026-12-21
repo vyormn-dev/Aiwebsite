@@ -280,7 +280,7 @@ function isCursorGrokDesign(item: DesignConcept): boolean {
 
 /**
  * Personal API-key designs (Claude Design tab): Anthropic / OpenAI / Gemini
- * via n8n keys — not Cursor/Grok.
+ * from Grok automation personal keys — not Cursor/Grok.
  */
 function isPersonalApiDesign(item: DesignConcept): boolean {
   if (isCursorGrokDesign(item)) return false;
@@ -955,9 +955,13 @@ function DesignAgentBox(props: {
             ) : null}
           </Stack>
 
-          {!item.live_ai ? (
+          {item.status === "failed" ? (
+            <Alert severity="warning" sx={{ mt: 1.5 }}>
+              This design did not finish, so no preview is available.
+            </Alert>
+          ) : !item.live_ai && !isGeneratingStatus(item.status) ? (
             <Alert severity="info" sx={{ mt: 1.5 }}>
-              AI output is stub until the provider is live-verified in n8n.
+              This preview is a stub, not a live AI design.
             </Alert>
           ) : null}
         </Box>

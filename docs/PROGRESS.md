@@ -41,6 +41,7 @@
 - `npm run build`
 - Local Design Review: loading bar gone after Ready cards; client dropdown, Dedicated Design, Grok Designs, Approve/Reject, Grid/List still work
 - Stuck Gemini personal-API start placeholders for `muhammadtaha3626@gmail.com` and `designer.abstech@gmail.com` closed after the failed Gemini runs
+- Failed Design Review cards no longer show the old n8n stub message; they say the design did not finish
 
 ## Remaining issues
 
