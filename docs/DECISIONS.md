@@ -233,6 +233,14 @@
 - **Status:** Accepted
 - **Live verification (2026-12-21):** ProWeb 365 ChatGPT concept imported in Figma desktop as Desktop 1440 and Mobile 390. Header, hero, buttons, metrics, and cards matched the measured review layout.
 
+### ADR-025 — Client mail dropdown on Design Review
+- **Decision:** Design Review uses a Client mail dropdown instead of a separate Design Preview tab. The latest client mail is selected by default. Choosing another mail filters Dedicated Design and Grok Designs to that client. The default Grok landing tab, approve/reject, PNG, PDF, and Figma export stay the same. Portal Design Review uses the same membership-scoped concept list, so a client sees only their own mail.
+- **Status:** Accepted
+
+### ADR-026 — Design Review presentation tokens
+- **Decision:** Restyle Design Review with page-scoped light/dark tokens, clearer client selection, icon tabs, and concept cards. Keep the existing handlers, APIs, client isolation, and review actions. Grid/List is a frontend-only layout switch. Shared AppShell, sidebar, and global theme stay unchanged so other pages keep their current chrome. Resolve the active color scheme with `useColorScheme` because MUI `cssVariables` leave `theme.palette.mode` on the default scheme.
+- **Status:** Accepted
+
 ---
 
 ## Pending live verification (account-specific)

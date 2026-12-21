@@ -90,6 +90,7 @@ export function FigmaExportButton({ conceptId, disabled = false }: Props) {
             disabled={disabled || status === "loading"}
             onClick={() => void onExport()}
             aria-label="Export to Figma"
+            sx={{ minHeight: 36, borderRadius: 2 }}
           >
             Export to Figma
           </Button>

@@ -10,9 +10,14 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
+  FormControl,
+  FormHelperText,
   IconButton,
+  InputAdornment,
+  InputLabel,
+  MenuItem,
   Paper,
+  Select,
   Stack,
   Tab,
   Tabs,
@@ -36,11 +41,17 @@ import ComputerOutlinedIcon from "@mui/icons-material/ComputerOutlined";
 import PhoneIphoneOutlinedIcon from "@mui/icons-material/PhoneIphoneOutlined";
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import SendOutlinedIcon from "@mui/icons-material/SendOutlined";
+import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined";
+import TagOutlinedIcon from "@mui/icons-material/TagOutlined";
+import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
+import GridViewOutlinedIcon from "@mui/icons-material/GridViewOutlined";
+import ViewListOutlinedIcon from "@mui/icons-material/ViewListOutlined";
+import LayersOutlinedIcon from "@mui/icons-material/LayersOutlined";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import {
   EmptyState,
   ErrorState,
   LoadingSkeleton,
-  PageHeader,
   StatusChip,
 } from "@/components/ui";
 import {
@@ -58,6 +69,20 @@ import {
   safeDisplayText,
 } from "./designShareDownloads";
 import { FigmaExportButton } from "./FigmaExportButton";
+import {
+  DesignProviderMark,
+  DesignReviewHeader,
+  useDesignReviewTokens,
+} from "./DesignReviewChrome";
+import {
+  approvalChipColor,
+  approvalStatusLabel,
+} from "./designReviewAppearance";
+import {
+  conceptsForDesignPreviewAccount,
+  listDesignPreviewAccounts,
+  resolveDesignPreviewAccount,
+} from "@/lib/design/designPreviewGroups";
 
 type DesignConcept = {
   id: string;
@@ -420,6 +445,7 @@ function PreviewFrame(props: {
   fullscreen?: boolean;
 }) {
   const { item, viewport, fullscreen = false } = props;
+  const { tokens } = useDesignReviewTokens();
   const { previewUrl, htmlPreview, useHtmlPreview } = conceptPreviewState(
     item,
     viewport,
@@ -432,9 +458,7 @@ function PreviewFrame(props: {
     ["ready", "awaiting_approval", "approved"].includes(item.status);
   const frameHeight = fullscreen
     ? "100%"
-    : viewport === "mobile"
-      ? { xs: 420, md: 520 }
-      : { xs: 380, md: 540 };
+    : { xs: 360, md: 420 };
   const skeletonHeight = fullscreen
     ? "70%"
     : viewport === "mobile"
@@ -446,12 +470,12 @@ function PreviewFrame(props: {
       sx={{
         position: "relative",
         borderRadius: fullscreen ? 0 : 2,
-        overflow: "hidden",
-        bgcolor: "background.default",
+        overflow: fullscreen ? "hidden" : "auto",
+        bgcolor: fullscreen ? "background.default" : tokens.previewBg,
         border: fullscreen ? 0 : 1,
-        borderColor: "divider",
+        borderColor: tokens.border,
         minHeight: fullscreen ? "100%" : frameHeight,
-        height: fullscreen ? "100%" : undefined,
+        height: fullscreen ? "100%" : frameHeight,
         display: "flex",
         justifyContent: "center",
         alignItems: useHtmlPreview ? "stretch" : "flex-start",
@@ -466,8 +490,8 @@ function PreviewFrame(props: {
             height: fullscreen
               ? "100%"
               : viewport === "mobile"
-                ? { xs: 440, md: 540 }
-                : { xs: 400, md: 560 },
+                ? { xs: 360, md: 420 }
+                : { xs: 360, md: 420 },
             mx: "auto",
             bgcolor: "#ffffff",
             border: 1,
@@ -504,6 +528,7 @@ function PreviewFrame(props: {
             height: "auto",
             display: "block",
             objectFit: "contain",
+            objectPosition: "top center",
           }}
         />
       ) : generating || waitingForPreview ? (
@@ -600,6 +625,7 @@ function DesignAgentBox(props: {
   const [chatSending, setChatSending] = React.useState(false);
   const chatEndRef = React.useRef<HTMLDivElement | null>(null);
   const label = DESIGN_PROVIDER_LABEL[provider];
+  const { mode: colorMode, tokens } = useDesignReviewTokens();
 
   const loadChat = React.useCallback(async (conceptId: string) => {
     setChatLoading(true);
@@ -702,6 +728,10 @@ function DesignAgentBox(props: {
           display: "flex",
           flexDirection: "column",
           gap: 1.5,
+          borderRadius: 3,
+          borderColor: tokens.border,
+          bgcolor: tokens.card,
+          boxShadow: tokens.shadow,
         }}
       >
         <Typography variant="h6">{label}</Typography>
@@ -745,117 +775,167 @@ function DesignAgentBox(props: {
 
   return (
     <>
-      <Paper variant="outlined" sx={{ overflow: "hidden", height: "100%" }}>
-        <Box sx={{ px: 2.5, pt: 2.5, pb: 2 }}>
-          <Stack spacing={1.75}>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography
-                variant="h6"
-                component="h2"
-                sx={{ lineHeight: 1.35, mb: item.summary ? 0.75 : 0 }}
-              >
-                {displayTitle}
-              </Typography>
-              {item.summary ? (
+      <Paper
+        variant="outlined"
+        sx={{
+          overflow: "hidden",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          borderRadius: 3,
+          borderColor: tokens.border,
+          bgcolor: tokens.card,
+          boxShadow: tokens.shadow,
+          transition: "box-shadow 160ms ease, transform 160ms ease",
+          "&:hover": {
+            boxShadow:
+              colorMode === "dark"
+                ? "0 14px 34px rgba(0, 0, 0, 0.36)"
+                : "0 14px 32px rgba(15, 23, 42, 0.10)",
+          },
+        }}
+      >
+        <Box sx={{ px: 2.25, pt: 2.25, pb: 1.75 }}>
+          <Stack spacing={1.5}>
+            <Stack
+              direction="row"
+              spacing={1}
+              alignItems="flex-start"
+              justifyContent="space-between"
+            >
+              <Box sx={{ minWidth: 0 }}>
                 <Typography
-                  variant="body2"
-                  color="text.secondary"
+                  variant="h6"
+                  component="h2"
                   sx={{
-                    display: "-webkit-box",
-                    WebkitLineClamp: 3,
-                    WebkitBoxOrient: "vertical",
-                    overflow: "hidden",
-                    lineHeight: 1.5,
+                    lineHeight: 1.3,
+                    color: tokens.text,
+                    fontWeight: 800,
+                    mb: 0.35,
                   }}
                 >
-                  {safeDisplayText(item.summary, "")}
+                  Website Design Concept
                 </Typography>
-              ) : null}
-            </Box>
-
-            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-              <StatusChip status={item.status} />
-              <Chip
-                size="small"
-                label={`Approval: ${item.approval_status || "pending"}`}
-                variant="outlined"
-              />
-              {isGeneratingStatus(item.status) ? (
-                <Chip size="small" color="info" label="Processing…" />
-              ) : null}
+                {displayTitle &&
+                displayTitle.toLowerCase() !== "website design concept" ? (
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: tokens.text,
+                      fontWeight: 600,
+                      mb: item.summary ? 0.35 : 0,
+                    }}
+                  >
+                    {displayTitle}
+                  </Typography>
+                ) : null}
+                {item.summary ? (
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: tokens.muted,
+                      display: "-webkit-box",
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    {safeDisplayText(item.summary, "")}
+                  </Typography>
+                ) : null}
+              </Box>
+              <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                <StatusChip
+                  status={item.status}
+                  label={approvalStatusLabel(item.status)}
+                />
+                <Chip
+                  size="small"
+                  label={`Approval: ${approvalStatusLabel(item.approval_status)}`}
+                  color={approvalChipColor(item.approval_status)}
+                />
+                {isGeneratingStatus(item.status) ? (
+                  <Chip size="small" color="info" label="Processing…" />
+                ) : null}
+              </Stack>
             </Stack>
             {isGeneratingStatus(item.status) ? (
               <LinearProgress sx={{ borderRadius: 1 }} />
             ) : null}
 
-            <Stack spacing={0.5}>
+            <Stack spacing={0.65}>
               {item.client_email ? (
-                <Typography variant="body2" color="text.secondary">
-                  Client · {item.client_email}
-                </Typography>
+                <Stack direction="row" spacing={0.75} alignItems="center">
+                  <PersonOutlineOutlinedIcon
+                    sx={{ fontSize: 16, color: tokens.muted }}
+                  />
+                  <Typography variant="body2" sx={{ color: tokens.muted }}>
+                    Client: {item.client_email}
+                  </Typography>
+                </Stack>
               ) : null}
-              <Typography variant="body2" color="text.secondary">
-                Version · {versionLabel(item)}
-              </Typography>
-              {generatedAt ? (
-                <Typography variant="body2" color="text.secondary">
-                  Generated · {generatedAt}
+              <Stack direction="row" spacing={0.75} alignItems="center">
+                <TagOutlinedIcon sx={{ fontSize: 16, color: tokens.muted }} />
+                <Typography variant="body2" sx={{ color: tokens.muted }}>
+                  Version: {versionLabel(item)}
                 </Typography>
+              </Stack>
+              {generatedAt ? (
+                <Stack direction="row" spacing={0.75} alignItems="center">
+                  <EventOutlinedIcon sx={{ fontSize: 16, color: tokens.muted }} />
+                  <Typography variant="body2" sx={{ color: tokens.muted }}>
+                    Generated: {generatedAt}
+                  </Typography>
+                </Stack>
               ) : null}
             </Stack>
 
             <Box
               sx={{
-                p: 1.75,
+                p: 1.5,
                 borderRadius: 2,
                 border: 1,
-                borderColor: "primary.main",
-                bgcolor: (theme) =>
-                  theme.palette.mode === "dark"
-                    ? "rgba(74, 134, 247, 0.14)"
-                    : "rgba(37, 99, 235, 0.08)",
+                borderColor: tokens.border,
+                bgcolor: tokens.aiBg,
               }}
             >
-              <Stack direction="row" spacing={1.25} alignItems="flex-start">
-                <AutoAwesomeOutlinedIcon color="primary" sx={{ mt: 0.25 }} />
-                <Box sx={{ minWidth: 0 }}>
+              <Stack direction="row" spacing={1.25} alignItems="center">
+                <DesignProviderMark provider={conceptProvider(item) ?? provider} />
+                <Box sx={{ minWidth: 0, flex: 1 }}>
                   <Typography
-                    variant="overline"
-                    color="primary"
-                    fontWeight={700}
-                    letterSpacing={0.6}
+                    variant="caption"
+                    sx={{
+                      color: tokens.accent,
+                      fontWeight: 700,
+                      letterSpacing: 0.4,
+                      textTransform: "uppercase",
+                    }}
                   >
-                    AI agent used
+                    AI Agent Used
                   </Typography>
-                  <Typography variant="subtitle1" fontWeight={700}>
+                  <Typography
+                    variant="subtitle1"
+                    sx={{ fontWeight: 800, color: tokens.text, lineHeight: 1.2 }}
+                  >
                     {agentInfo.agent}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Model version:{" "}
-                    <Box
-                      component="span"
-                      sx={{
-                        fontWeight: 700,
-                        color: "text.primary",
-                        fontFamily:
-                          "ui-monospace, SFMono-Regular, Menlo, monospace",
-                      }}
-                    >
-                      {agentInfo.model}
-                    </Box>
+                  <Typography variant="caption" sx={{ color: tokens.muted }}>
+                    Model version: {agentInfo.model}
                   </Typography>
                 </Box>
               </Stack>
             </Box>
 
             {isReviewable(item.status) ? (
-              <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap>
+              <Stack direction="row" spacing={1.25}>
                 <Button
                   variant="contained"
                   color="success"
                   disabled={busy}
                   startIcon={<CheckCircleOutlineIcon />}
                   onClick={() => onApprove(item)}
+                  sx={{ flex: 1, minHeight: 40, borderRadius: 2 }}
                 >
                   Approve
                 </Button>
@@ -865,6 +945,7 @@ function DesignAgentBox(props: {
                   disabled={busy}
                   startIcon={<HighlightOffOutlinedIcon />}
                   onClick={() => onReject(item)}
+                  sx={{ flex: 1, minHeight: 40, borderRadius: 2 }}
                 >
                   Reject
                 </Button>
@@ -879,19 +960,43 @@ function DesignAgentBox(props: {
           ) : null}
         </Box>
 
-        <Divider />
+        <Box sx={{ px: 2, pb: 1.5, position: "relative" }}>
+          <PreviewFrame item={item} viewport={viewport} />
+          <Tooltip title="Expand to full screen">
+            <span>
+              <IconButton
+                color="primary"
+                disabled={!preview.canExpand}
+                onClick={() => setFullscreenOpen(true)}
+                aria-label={`Expand ${label} design preview`}
+                sx={{
+                  position: "absolute",
+                  top: 10,
+                  right: 12,
+                  bgcolor: tokens.card,
+                  border: 1,
+                  borderColor: tokens.border,
+                  boxShadow: tokens.shadow,
+                  "&:hover": { bgcolor: tokens.card },
+                }}
+              >
+                <FullscreenOutlinedIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Box>
 
         <Box
           sx={{
             px: 2,
-            py: 1.25,
+            py: 1.5,
             display: "flex",
             flexWrap: "wrap",
             alignItems: "center",
-            gap: 1.25,
-            bgcolor: "action.hover",
-            borderBottom: 1,
-            borderColor: "divider",
+            gap: 1,
+            borderTop: 1,
+            borderColor: tokens.border,
+            mt: "auto",
           }}
         >
           <ToggleButtonGroup
@@ -903,47 +1008,30 @@ function DesignAgentBox(props: {
             }}
             aria-label={`${label} preview viewport`}
             sx={{
-              bgcolor: "background.paper",
+              bgcolor: tokens.card,
               border: 1,
-              borderColor: "divider",
+              borderColor: tokens.border,
               "& .MuiToggleButton-root": {
-                color: "text.secondary",
+                color: tokens.muted,
                 border: 0,
                 px: 1.25,
+                minHeight: 36,
                 "&.Mui-selected": {
-                  color: "primary.main",
-                  bgcolor: (theme) =>
-                    theme.palette.mode === "dark"
-                      ? "rgba(74, 134, 247, 0.16)"
-                      : "rgba(37, 99, 235, 0.12)",
+                  color: tokens.accent,
+                  bgcolor: tokens.aiBg,
                 },
               },
             }}
           >
             <ToggleButton value="desktop" aria-label="Desktop preview">
               <ComputerOutlinedIcon fontSize="small" sx={{ mr: 0.5 }} />
-              Desktop
+              Desktop Preview
             </ToggleButton>
             <ToggleButton value="mobile" aria-label="Mobile preview">
               <PhoneIphoneOutlinedIcon fontSize="small" sx={{ mr: 0.5 }} />
-              Mobile
+              Mobile Preview
             </ToggleButton>
           </ToggleButtonGroup>
-
-          <Box sx={{ flexGrow: 1 }} />
-
-          <Tooltip title="Expand to full screen">
-            <span>
-              <IconButton
-                color="primary"
-                disabled={!preview.canExpand}
-                onClick={() => setFullscreenOpen(true)}
-                aria-label={`Expand ${label} design preview`}
-              >
-                <FullscreenOutlinedIcon />
-              </IconButton>
-            </span>
-          </Tooltip>
 
           <FigmaExportButton
             conceptId={item.id}
@@ -964,8 +1052,9 @@ function DesignAgentBox(props: {
                 startIcon={<ImageOutlinedIcon />}
                 disabled={!preview.canDownloadPng || shareBusy !== null}
                 onClick={() => onDownloadPng(item, viewport)}
+                sx={{ minHeight: 36, borderRadius: 2 }}
               >
-                {shareBusy === "png" ? "Saving…" : "PNG"}
+                {shareBusy === "png" ? "Saving…" : "Download PNG"}
               </Button>
             </span>
           </Tooltip>
@@ -984,15 +1073,12 @@ function DesignAgentBox(props: {
                 startIcon={<PictureAsPdfOutlinedIcon />}
                 disabled={!preview.canDownloadPdf || shareBusy !== null}
                 onClick={() => onDownloadPdf(item, viewport)}
+                sx={{ minHeight: 36, borderRadius: 2 }}
               >
-                {shareBusy === "pdf" ? "Saving…" : "PDF"}
+                {shareBusy === "pdf" ? "Saving…" : "Download PDF"}
               </Button>
             </span>
           </Tooltip>
-        </Box>
-
-        <Box sx={{ p: 2 }}>
-          <PreviewFrame item={item} viewport={viewport} />
         </Box>
 
         {item.status === "approved" ? (
@@ -1391,15 +1477,36 @@ export function DesignReviewView({ mode }: Props) {
   const [shareBusy, setShareBusy] = React.useState<"png" | "pdf" | null>(null);
   /** Default Grok so the existing 3-box review remains the landing view. */
   const [reviewTab, setReviewTab] = React.useState<DesignReviewTab>("grok");
+  const [selectedClientMail, setSelectedClientMail] = React.useState("");
+  const [viewLayout, setViewLayout] = React.useState<"grid" | "list">("grid");
+  const { tokens } = useDesignReviewTokens();
+  const cardsLayoutSx = {
+    display: "grid",
+    gap: 2.5,
+    gridTemplateColumns:
+      viewLayout === "list"
+        ? "1fr"
+        : {
+            xs: "1fr",
+            md: "repeat(2, minmax(0, 1fr))",
+            lg: "repeat(3, minmax(0, 1fr))",
+          },
+    alignItems: "stretch",
+    "& > *": { minWidth: 0 },
+  } as const;
 
   const itemsRef = React.useRef(items);
   const selectedIdRef = React.useRef(selectedId);
+  const selectedClientMailRef = React.useRef(selectedClientMail);
   React.useEffect(() => {
     itemsRef.current = items;
   }, [items]);
   React.useEffect(() => {
     selectedIdRef.current = selectedId;
   }, [selectedId]);
+  React.useEffect(() => {
+    selectedClientMailRef.current = selectedClientMail;
+  }, [selectedClientMail]);
 
   const load = React.useCallback(async (options?: { quiet?: boolean }) => {
     if (!options?.quiet) {
@@ -1407,7 +1514,7 @@ export function DesignReviewView({ mode }: Props) {
       setLoadError(null);
     }
     try {
-      const res = await fetch("/api/v1/design-concepts?limit=60&summary=1");
+      const res = await fetch("/api/v1/design-concepts?limit=100&summary=1");
       const body = await res.json();
       if (!res.ok) throw new Error(body?.error?.message ?? "Failed to load");
       const list = (body.items ?? []) as DesignConcept[];
@@ -1415,16 +1522,25 @@ export function DesignReviewView({ mode }: Props) {
       setItems(mergedSummary);
       setLoadError(null);
       if (!options?.quiet) setLoading(false);
+      const nextClient = resolveDesignPreviewAccount(
+        mergedSummary,
+        selectedClientMailRef.current,
+      );
+      setSelectedClientMail(nextClient);
+      const scopedSummary = conceptsForDesignPreviewAccount(
+        mergedSummary,
+        nextClient,
+      );
       const nextSelected =
         selectedIdRef.current &&
-        mergedSummary.some((i) => i.id === selectedIdRef.current)
+        scopedSummary.some((i) => i.id === selectedIdRef.current)
           ? selectedIdRef.current
-          : (mergedSummary.find((i) => isReviewable(i.status))?.id ??
-            mergedSummary[0]?.id ??
+          : (scopedSummary.find((i) => isReviewable(i.status))?.id ??
+            scopedSummary[0]?.id ??
             "");
       setSelectedId(nextSelected);
 
-      const detailIds = visibleConceptIds(mergedSummary, nextSelected).filter(
+      const detailIds = visibleConceptIds(scopedSummary, nextSelected).filter(
         (id) => {
           const item = mergedSummary.find((row) => row.id === id);
           if (!item) return false;
@@ -1463,7 +1579,18 @@ export function DesignReviewView({ mode }: Props) {
   }, [load]);
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
-  const batch = React.useMemo(() => pickParallelBatch(items), [items]);
+  const clientMails = React.useMemo(
+    () => listDesignPreviewAccounts(items),
+    [items],
+  );
+  const reviewItems = React.useMemo(
+    () => conceptsForDesignPreviewAccount(items, selectedClientMail),
+    [items, selectedClientMail],
+  );
+  const batch = React.useMemo(
+    () => pickParallelBatch(reviewItems),
+    [reviewItems],
+  );
 
   const upsertConcept = React.useCallback((concept: DesignConcept) => {
     setItems((prev) => {
@@ -1477,6 +1604,42 @@ export function DesignReviewView({ mode }: Props) {
     });
     setSelectedId(concept.id);
   }, []);
+
+  const loadClientMailDetails = React.useCallback(
+    async (clientKey: string) => {
+      const scoped = conceptsForDesignPreviewAccount(itemsRef.current, clientKey);
+      const nextSelected =
+        scoped.find((item) => isReviewable(item.status))?.id ??
+        scoped[0]?.id ??
+        "";
+      setSelectedId(nextSelected);
+      const detailIds = visibleConceptIds(scoped, nextSelected).filter((id) => {
+        const item = scoped.find((row) => row.id === id);
+        if (!item) return false;
+        if (conceptHasPreviewPayload(item) && !isGeneratingStatus(item.status)) {
+          return false;
+        }
+        return true;
+      });
+      if (!detailIds.length) return;
+      const detailRes = await fetch(
+        `/api/v1/design-concepts?ids=${detailIds.join(",")}`,
+      );
+      const detailBody = await detailRes.json();
+      if (!detailRes.ok) {
+        throw new Error(detailBody?.error?.message ?? "Failed to load");
+      }
+      const details = (detailBody.items ?? []) as DesignConcept[];
+      const detailsById = new Map(details.map((item) => [item.id, item]));
+      setItems((prev) =>
+        prev.map((row) => {
+          const detail = detailsById.get(row.id);
+          return detail ? { ...row, ...detail } : row;
+        }),
+      );
+    },
+    [],
+  );
 
   const anyGenerating = React.useMemo(
     () =>
@@ -1498,6 +1661,13 @@ export function DesignReviewView({ mode }: Props) {
     }, anyGenerating ? 4000 : 15000);
     return () => window.clearInterval(timer);
   }, [anyGenerating, load]);
+
+  const handleClientMailChange = (clientKey: string) => {
+    setSelectedClientMail(clientKey);
+    void loadClientMailDetails(clientKey).catch((e) =>
+      setShareError(e instanceof Error ? e.message : "Failed to load"),
+    );
+  };
 
   const decide = async (decision: "approved" | "rejected") => {
     if (!selected?.content_hash) return;
@@ -1582,15 +1752,21 @@ export function DesignReviewView({ mode }: Props) {
   };
 
   return (
-    <Stack spacing={2.5}>
-      <PageHeader
-        title="Design Review"
-        description={
-          mode === "portal"
-            ? "Compare ChatGPT, Claude, and Gemini concepts side by side. Expand, download PNG/PDF, then approve the one you want."
-            : "Each run creates ChatGPT, Claude, and Gemini concepts in three boxes. Expand, download PNG/PDF, then approve the selected design."
-        }
-      />
+    <Stack
+      spacing={2.5}
+      aria-label={mode === "portal" ? "Client design review" : "Agency design review"}
+      sx={{
+        width: "100%",
+        maxWidth: "100%",
+        mx: { xs: -2, sm: -3 },
+        px: { xs: 2, sm: 3 },
+        py: 1,
+        bgcolor: tokens.pageBg,
+        borderRadius: { md: 2 },
+        overflowX: "hidden",
+      }}
+    >
+      <DesignReviewHeader />
 
       {loadError ? (
         <ErrorState
@@ -1610,39 +1786,149 @@ export function DesignReviewView({ mode }: Props) {
         </Alert>
       ) : null}
 
-      {!loading && !loadError ? (
-        <Tabs
-          value={reviewTab}
-          onChange={(_e, value: DesignReviewTab) => setReviewTab(value)}
-          variant="scrollable"
-          allowScrollButtonsMobile
-          sx={{ borderBottom: 1, borderColor: "divider" }}
+      {!loading && !loadError && clientMails.length && selectedClientMail ? (
+        <Paper
+          variant="outlined"
+          sx={{
+            px: { xs: 2, md: 2.5 },
+            py: 2,
+            borderRadius: 3,
+            borderColor: tokens.border,
+            bgcolor: tokens.card,
+            boxShadow: tokens.shadow,
+          }}
         >
-          <Tab label="Dedicated Design" value="claude" />
-          <Tab label="Grok Designs" value="grok" />
-        </Tabs>
+          <Stack
+            direction={{ xs: "column", md: "row" }}
+            spacing={2}
+            alignItems={{ md: "center" }}
+          >
+            <FormControl fullWidth sx={{ maxWidth: { md: 460 } }}>
+              <InputLabel id="client-mail-label">Select Client</InputLabel>
+              <Select
+                labelId="client-mail-label"
+                label="Select Client"
+                value={selectedClientMail}
+                onChange={(event) =>
+                  handleClientMailChange(String(event.target.value))
+                }
+                startAdornment={
+                  <InputAdornment position="start">
+                    <PersonOutlineOutlinedIcon sx={{ color: tokens.accent }} />
+                  </InputAdornment>
+                }
+              >
+                {clientMails.map((account, index) => (
+                  <MenuItem key={account.key} value={account.key}>
+                    {index === 0 ? `${account.email} · Latest` : account.email}
+                  </MenuItem>
+                ))}
+              </Select>
+              <FormHelperText>
+                Selecting a client shows their available website designs.
+              </FormHelperText>
+            </FormControl>
+            <Stack
+              direction="row"
+              spacing={1}
+              alignItems="flex-start"
+              sx={{ color: tokens.muted, maxWidth: 420 }}
+            >
+              <InfoOutlinedIcon sx={{ fontSize: 18, mt: 0.2 }} />
+              <Typography variant="body2">
+                The latest client mail is selected first. Choose another mail to
+                see that client’s Dedicated Design and Grok Designs.
+              </Typography>
+            </Stack>
+          </Stack>
+        </Paper>
+      ) : null}
+
+      {!loading && !loadError ? (
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1.5}
+          alignItems={{ sm: "center" }}
+          justifyContent="space-between"
+        >
+          <Tabs
+            value={reviewTab}
+            onChange={(_e, value: DesignReviewTab) => setReviewTab(value)}
+            variant="scrollable"
+            allowScrollButtonsMobile
+            sx={{
+              minHeight: 44,
+              borderBottom: 1,
+              borderColor: tokens.border,
+              "& .MuiTab-root": {
+                minHeight: 44,
+                textTransform: "none",
+                fontWeight: 700,
+                color: tokens.muted,
+              },
+              "& .Mui-selected": { color: tokens.accent },
+              "& .MuiTabs-indicator": { bgcolor: tokens.accent, height: 3 },
+            }}
+          >
+            <Tab
+              icon={<LayersOutlinedIcon />}
+              iconPosition="start"
+              label="Dedicated Design"
+              value="claude"
+            />
+            <Tab
+              icon={<AutoAwesomeOutlinedIcon />}
+              iconPosition="start"
+              label="Grok Designs"
+              value="grok"
+            />
+          </Tabs>
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={viewLayout}
+            onChange={(_e, value: "grid" | "list" | null) => {
+              if (value) setViewLayout(value);
+            }}
+            aria-label="Design layout"
+            sx={{
+              alignSelf: { xs: "flex-start", sm: "center" },
+              bgcolor: tokens.card,
+              border: 1,
+              borderColor: tokens.border,
+              "& .MuiToggleButton-root": {
+                border: 0,
+                px: 1.25,
+                color: tokens.muted,
+                "&.Mui-selected": {
+                  color: tokens.accent,
+                  bgcolor: tokens.aiBg,
+                },
+              },
+            }}
+          >
+            <ToggleButton value="grid" aria-label="Grid view">
+              <GridViewOutlinedIcon fontSize="small" sx={{ mr: 0.5 }} />
+              Grid
+            </ToggleButton>
+            <ToggleButton value="list" aria-label="List view">
+              <ViewListOutlinedIcon fontSize="small" sx={{ mr: 0.5 }} />
+              List
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
       ) : null}
 
       {loading ? (
         <LoadingSkeleton variant="page" />
       ) : loadError ? null : reviewTab === "grok" ? (
-        !items.length ? (
+        !reviewItems.length ? (
           <EmptyState
             title="No design concepts yet"
             description="When the transcript design workflow finishes, ChatGPT, Claude, and Gemini previews appear here as three boxes for review and client sharing."
           />
         ) : (
-          <Box
-            sx={{
-              display: "grid",
-              gap: 2.5,
-              gridTemplateColumns: {
-                xs: "1fr",
-                lg: "repeat(3, minmax(0, 1fr))",
-              },
-              alignItems: "stretch",
-            }}
-          >
+          <Box sx={cardsLayoutSx}>
             {AGENT_COLUMNS.map((provider) => (
               <DesignAgentBox
                 key={provider}
@@ -1669,23 +1955,13 @@ export function DesignReviewView({ mode }: Props) {
           </Box>
         )
       ) : !AGENT_COLUMNS.some((p) => batch.byApiProvider[p]) &&
-        !items.some(isPersonalApiDesign) ? (
+        !reviewItems.some(isPersonalApiDesign) ? (
         <EmptyState
           title="No personal-key designs yet"
           description="When Grok automation finishes --personal-api with your Anthropic, OpenAI, and Gemini keys, ChatGPT, Claude, and Gemini previews appear here as three boxes."
         />
       ) : (
-        <Box
-          sx={{
-            display: "grid",
-            gap: 2.5,
-            gridTemplateColumns: {
-              xs: "1fr",
-              lg: "repeat(3, minmax(0, 1fr))",
-            },
-            alignItems: "stretch",
-          }}
-        >
+        <Box sx={cardsLayoutSx}>
           {AGENT_COLUMNS.map((provider) => (
             <DesignAgentBox
               key={`api-${provider}`}
