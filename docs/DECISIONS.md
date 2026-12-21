@@ -199,7 +199,8 @@
 ### ADR-015 — Authentication and roles
 - **Decision:** Supabase Auth with email verification. Primary roles: **Super Admin**, **Agency Staff**, **Client**. Granular permissions + RLS.
 - **Client self-signup (updated):** Public `/register` creates a **pending signup request** (auth credentials held without an active profile). Agency admin/staff are notified in-app and must **Approve** or **Reject** on `/signup-requests`. Approval creates/links the `clients` row, activates a `client` profile + membership; rejection deletes the pending auth user. Agency invitation tokens (`/api/invitations`) remain available for staff-initiated invites, but are **not** required on the public signup form.
-- **Status:** Accepted (signup verification path added 2026-12-07)
+- **Admin login request (2026-12-21):** Agency admin may send a login request from `/signup-requests` and must choose **Client** or **Staff**. The invited auth user is created without Supabase Auth mail, because the built-in Auth mailer allows 2 emails per hour. The admin shares a one-time login link that opens `/login?setup=1`. The login page asks them to reset the password. The invited profile stays inactive until the password is set on `/reset-password`. Public self-signup and approve/reject are unchanged. Staff cannot send login requests.
+- **Status:** Accepted (signup verification path added 2026-12-07; admin login request added 2026-12-21)
 
 ### ADR-016 — Admin and client dashboards
 - **Decision:** Platform includes `/admin` (agency) and `/portal` (client). Super Admin manages all clients, projects, websites, files, transcripts, versions, approvals, workflows, AI usage, integrations, and backups. Agency Staff have permission-based access. Clients access only authorised records. Not a client-only platform.

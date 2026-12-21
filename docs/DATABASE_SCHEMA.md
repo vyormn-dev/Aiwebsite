@@ -37,6 +37,7 @@ Authorisation uses `public.profiles.role` and membership/grant tables. **Never**
 
 ### `invitations`
 - Staff-initiated invites; `token_hash`; client role requires `client_id` (optional path; public signup no longer requires a token)
+- Admin login requests reuse this table. Invited profiles stay `is_active=false` until the recipient resets the password.
 
 ### `signup_requests`
 - Client self-signup pending agency verification; `status` ∈ `pending|approved|rejected`; links optional `auth_user_id` / `client_id`

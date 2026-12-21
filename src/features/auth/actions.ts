@@ -8,6 +8,11 @@ import {
   findPendingSignupByAuthUserId,
   submitSignupRequest,
 } from "@/lib/auth/signupRequests";
+import {
+  completeInvitedPasswordSetup,
+  findOpenLoginInviteByAuthUserId,
+  setInvitedPasswordWithToken,
+} from "@/lib/auth/loginRequests";
 import { isSupabaseConfigured } from "@/config/env";
 import { AppError } from "@/lib/errors";
 
@@ -51,6 +56,13 @@ export async function loginAction(
           "Your signup is waiting for agency verification. You can sign in after an admin or staff member approves it.",
       };
     }
+    const invited = await findOpenLoginInviteByAuthUserId(data.user.id);
+    if (invited) {
+      await supabase.auth.signOut();
+      return {
+        error: "Please reset your password to log in.",
+      };
+    }
     return {
       error:
         "This account has no active role, so the dashboard cannot open yet.",
@@ -84,7 +96,7 @@ export async function forgotPasswordAction(
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${appUrl}/auth/callback?next=/settings`,
+    redirectTo: `${appUrl}/auth/callback?next=/reset-password`,
   });
 
   if (error) {
@@ -94,6 +106,73 @@ export async function forgotPasswordAction(
   return {
     success: "If an account exists, a recovery email has been sent.",
   };
+}
+
+export async function resetPasswordAction(
+  _prev: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  if (!isSupabaseConfigured()) {
+    return { error: "Supabase is not_configured." };
+  }
+
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirmPassword") ?? "");
+  const token = String(formData.get("token") ?? "").trim();
+
+  if (password.length < 8) {
+    return { error: "Use at least 8 characters for the password." };
+  }
+  if (password !== confirm) {
+    return { error: "Passwords do not match." };
+  }
+
+  if (token) {
+    try {
+      await setInvitedPasswordWithToken({ token, password });
+    } catch (cause) {
+      const message =
+        cause instanceof AppError
+          ? cause.message
+          : "Could not save the new password.";
+      return { error: message };
+    }
+    redirect("/login?reset=1");
+  }
+
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) {
+    return { error: "Supabase is not_configured." };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      error:
+        "Open the password recovery link from your email, then set a new password.",
+    };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    return { error: error.message };
+  }
+
+  try {
+    await completeInvitedPasswordSetup(user.id);
+  } catch (cause) {
+    const message =
+      cause instanceof AppError
+        ? cause.message
+        : "Password saved, but the account could not be activated.";
+    return { error: message };
+  }
+
+  await supabase.auth.signOut();
+  redirect("/login?reset=1");
 }
 
 export async function registerSignupRequestAction(

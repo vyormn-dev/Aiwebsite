@@ -7,47 +7,56 @@
 
 ## Current phase
 
-**Design Review live update** — When a client design job is queued, Design Review shows a loading bar for that client mail and refreshes until the new designs are ready. Existing review actions stay the same.
+**Admin login request** — Agency admin can send a login request from Signup requests and must choose Client or Staff. The recipient opens the email, lands on the login page, and resets the password before signing in. Existing self-signup approval stays the same.
 
 ---
 
 ## Completed features (this slice)
 
-- Queued Grok design jobs notify the dashboard with a signed `running` callback before generation starts
-- Design Review shows a loading bar while any client mail still has designs in progress
-- The page keeps refreshing until those designs are ready, then they appear under the matching client mail
-- A start signal does not reuse or downgrade a finished design
-- Client mail dropdown, latest-client default, Dedicated Design, Grok Designs, approve/reject, previews, PNG, PDF, Figma, and Grid/List are unchanged
+- Signup requests now includes an admin-only **Send login request** form with a required Client or Staff account type
+- Sending a client request creates or reuses the client record for that email, then shows a one-time login link
+- Sending a staff request creates an inactive staff profile and the same login link
+- Login requests no longer use Supabase Auth invite mail, which is limited to 2 emails per hour
+- Opening `/login?setup=1` shows “Please reset your password to log in.”
+- The invited person sets a password on `/reset-password` with the login-link token, then signs in
+- Public `/register`, pending signup Approve/Reject, and normal email/password login are unchanged
 
 ## Files modified
 
-- `src/features/design/DesignReviewView.tsx`
-- `src/lib/design/designPreviewGroups.ts`
-- `src/lib/design/designPreviewGroups.test.ts`
-- `src/lib/design/designConceptCallbackReuse.ts`
-- `src/lib/design/designConceptCallbackReuse.test.ts`
-- `src/services/design/designConceptService.ts`
-- `docs/{PROGRESS,DECISIONS,API_CONTRACTS}.md`
-- Meeting-transcript `grok/aiwp-design.mjs` (outside this repo)
+- `src/lib/auth/loginRequests.ts`
+- `src/lib/auth/loginRequests.test.ts`
+- `src/app/api/v1/login-requests/route.ts`
+- `src/app/(agency)/signup-requests/page.tsx`
+- `src/features/auth/SignupRequestsView.tsx`
+- `src/features/auth/actions.ts`
+- `src/features/auth/SlidingAuthScreen.tsx`
+- `src/features/auth/SlidingAuthScreen.test.tsx`
+- `src/app/reset-password/page.tsx`
+- `docs/{PROGRESS,DECISIONS,API_CONTRACTS,AGENCY_ADMIN_GUIDE,DATABASE_SCHEMA}.md`
 
 ## Tests executed
 
-- `npx vitest run src/lib/design/designConceptCallbackReuse.test.ts src/lib/design/designPreviewGroups.test.ts`
-- `npx eslint` on the Design Review loading-bar files (pre-existing `prefer-const` remains in `designConceptService.ts`)
+- `npx vitest run src/lib/auth/loginRequests.test.ts src/features/auth/SlidingAuthScreen.test.tsx src/lib/auth/signupRequests.test.ts`
+- `npx eslint` on the login-request files
 - `npm run typecheck`
-- `npm test` — 210 passed; 1 pre-existing failure in `functionalChecklist.test.ts` (`expected 55 to be 49` n8n workflows)
+- `npm test` — 215 passed; 1 pre-existing failure in `functionalChecklist.test.ts` (`expected 55 to be 49` n8n workflows)
 - `npm run build`
-- Local Design Review: latest client, client switching, both tabs, approve dialog, Grid/List, light/dark mode, and portal Design Review
-- Loading bar stayed hidden because no design was currently generating
+- Local Signup requests: admin send form, Client/Staff account type, pending verification empty state
+- Local `/login?setup=1` shows the reset-password message; `/login` and `/register` stay unchanged
+- Local `/reset-password` form renders
+- Live invite send first failed with Supabase `email rate limit exceeded`
+- After the mailer change, local `/login?setup=1&token=...` shows the reset message and Set your password link
+- Local `/reset-password?token=...` keeps the one-time token on the form
 
 ## Remaining issues
 
-- Live loading depends on the updated meeting-transcript queue script and a reachable `APP_BASE_URL`
-- Local dashboard will not show production callbacks until that script posts to the same app URL
+- Automatic invite email still needs custom SMTP or another mailer; until then the admin copies the login link
+- A failed send earlier created a client row for the invited Gmail; retrying will reuse that client
+- Admin must be signed in locally to send the login request again
 - Project-wide `npm run lint` still fails on a pre-existing `prefer-const` error in `src/services/design/designConceptService.ts`
 - Pre-existing SideNav/ColorModeToggle hydration overlay remains
-- A design job that never finishes can leave a generating row and keep the loading bar visible
+- Pre-existing `functionalChecklist.test.ts` n8n workflow count mismatch remains
 
 ## Next
 
-Queue a new client design run, keep Design Review open, and confirm the loading bar names that mail until the new designs appear under it.
+Send a client and a staff login request, open the email login link, reset the password, and confirm each account reaches the correct dashboard.

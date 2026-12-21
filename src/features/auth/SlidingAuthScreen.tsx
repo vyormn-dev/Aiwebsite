@@ -197,12 +197,18 @@ export function SlidingAuthScreen() {
   const [nextPath, setNextPath] = useState("/dashboard");
   const [signupEmail, setSignupEmail] = useState("");
   const [search, setSearch] = useState("");
+  const [setupRequired, setSetupRequired] = useState(false);
+  const [setupToken, setSetupToken] = useState("");
+  const [passwordResetDone, setPasswordResetDone] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setSearch(window.location.search);
     setNextPath(params.get("next") || "/dashboard");
     setSignupEmail(params.get("email") ?? "");
+    setSetupRequired(params.get("setup") === "1");
+    setSetupToken(params.get("token") ?? "");
+    setPasswordResetDone(params.get("reset") === "1");
   }, [pathname]);
 
   const [loginState, loginFormAction, loginPending] = useActionState(
@@ -261,6 +267,28 @@ export function SlidingAuthScreen() {
               <Alert severity="warning" sx={{ width: "100%", textAlign: "left" }}>
                 Supabase is <strong>not_configured</strong>. Auth actions will
                 fail until environment variables are set.
+              </Alert>
+            ) : null}
+            {setupRequired ? (
+              <Alert severity="info" sx={{ width: "100%", textAlign: "left" }}>
+                Please reset your password to log in.
+                {setupToken ? (
+                  <>
+                    {" "}
+                    <MuiLink
+                      component={Link}
+                      href={`/reset-password?token=${encodeURIComponent(setupToken)}`}
+                      underline="hover"
+                    >
+                      Set your password
+                    </MuiLink>
+                  </>
+                ) : null}
+              </Alert>
+            ) : null}
+            {passwordResetDone ? (
+              <Alert severity="success" sx={{ width: "100%", textAlign: "left" }}>
+                Password updated. You can sign in now.
               </Alert>
             ) : null}
             <Status state={loginState} />

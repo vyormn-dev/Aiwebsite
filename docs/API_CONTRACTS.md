@@ -32,6 +32,12 @@ Agency in-app notifications (signup alerts). PATCH body `{ notificationId }`.
 
 Public signup uses server action `registerSignupRequestAction` (no invitation token).
 
+### `GET /api/v1/login-requests`
+Agency admin only. Lists sent client/staff login requests (invitations that are not revoked).
+
+### `POST /api/v1/login-requests`
+Agency admin only. Body `{ email, fullName?, accountType: "client" | "staff" }`. Creates the invited auth user without using Supabase Auth mail, creates or reuses the client record when `accountType=client`, stores an inactive profile until password reset, and returns `{ invitationId, userId, clientId, role, loginUrl, emailStatus }`. `loginUrl` opens `/login?setup=1` with a one-time token. `emailStatus` is `not_sent` because Supabase built-in Auth mail is limited to 2 messages per hour. Existing public signup, approve, and reject stay unchanged.
+
 ---
 
 ## 1. Clients (Phase 6)

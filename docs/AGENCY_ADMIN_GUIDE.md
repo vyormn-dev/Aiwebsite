@@ -48,4 +48,5 @@
 2. Open **Signup requests** (`/signup-requests`) — or the in-app notification — and **Approve** or **Reject**.
 3. Approval activates the client account (creates/links client + portal membership). Then ensure Drive folder (`04` / reconcile `07`) as needed.
 4. Associate WordPress staging site; never publish unapproved versions.
-5. Staff-initiated invitation tokens (`POST /api/invitations`) remain optional for email-bound invites.
+5. Agency admin may also **Send login request** on `/signup-requests`, choosing **Client** or **Staff**. Copy the login link and share it. The recipient lands on `/login`, resets the password, then signs in. Staff cannot send these invites.
+6. Staff-initiated invitation tokens (`POST /api/invitations`) remain optional for email-bound invites.

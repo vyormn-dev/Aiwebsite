@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appTheme } from "@/theme/appTheme";
@@ -49,7 +49,22 @@ describe("SlidingAuthScreen", () => {
     cleanup();
   });
 
+  it("asks invited users to reset the password when the login link is opened", async () => {
+    window.history.pushState({}, "", "/login?setup=1");
+    renderScreen();
+    expect(
+      await screen.findByText("Please reset your password to log in."),
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Sign in to Your Account" }),
+      ).toBeVisible();
+    });
+    window.history.pushState({}, "", "/login");
+  });
+
   it("shows the sign-in form and the sign-up panel", () => {
+    window.history.pushState({}, "", "/login");
     renderScreen();
     expect(
       screen.getByRole("heading", { name: "Sign in to Your Account" }),
