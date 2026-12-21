@@ -98,6 +98,7 @@ type DesignConcept = {
   render_mode: string;
   live_ai: boolean;
   created_at: string;
+  updated_at?: string | null;
   decision_feedback: string | null;
   source: string;
   meeting_id?: string | null;
@@ -1655,8 +1656,8 @@ export function DesignReviewView({ mode }: Props) {
           (grok ? isGeneratingStatus(grok.status) : false) ||
           (api ? isGeneratingStatus(api.status) : false)
         );
-      }) || items.some((item) => isGeneratingStatus(item.status)),
-    [batch.byApiProvider, batch.byProvider, items],
+      }) || pendingMails.length > 0,
+    [batch.byApiProvider, batch.byProvider, pendingMails.length],
   );
 
   React.useEffect(() => {

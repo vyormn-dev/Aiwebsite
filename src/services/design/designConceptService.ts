@@ -12,7 +12,8 @@ import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { applySurgicalHtmlRevision } from "@/lib/design/surgicalHtmlRevision";
 import { stripDesignConceptSummary } from "@/lib/design/designConceptSummary";
 import {
-  canReuseDesignConceptForCallback,
+  isGeneratingDesignConceptStatus,
+  pickDesignConceptForCallback,
   shouldIgnoreRunningDesignCallback,
 } from "@/lib/design/designConceptCallbackReuse";
 import { isN8nConfigured, N8N_WEBHOOK_PATHS } from "@/lib/n8n/config";
@@ -418,6 +419,60 @@ async function recoverStuckSurgicalRevisions(
   return rows.map((row) => byId.get(row.id) ?? row);
 }
 
+const STALE_START_PLACEHOLDER_MS = 15 * 60 * 1000;
+
+async function recoverStuckDesignRows(
+  rows: DesignConceptRow[],
+): Promise<DesignConceptRow[]> {
+  const afterSurgical = await recoverStuckSurgicalRevisions(rows);
+  return recoverStuckStartPlaceholders(afterSurgical);
+}
+
+/** Close start placeholders that never received a finished or failed callback. */
+async function recoverStuckStartPlaceholders(
+  rows: DesignConceptRow[],
+): Promise<DesignConceptRow[]> {
+  const supabase = getSupabaseServiceClient();
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const now = Date.now();
+  const candidates = rows
+    .filter((row) => {
+      if (!["generating", "queued", "rendering"].includes(row.status)) {
+        return false;
+      }
+      if (asString(row.prototype_html)) return false;
+      const started = `${row.summary || ""} ${row.title || ""}`.toLowerCase();
+      if (!started.includes("design generation started")) return false;
+      const touched =
+        Date.parse(row.updated_at || "") || Date.parse(row.created_at || "") || 0;
+      return now - touched >= STALE_START_PLACEHOLDER_MS;
+    })
+    .slice(0, 6);
+
+  for (const row of candidates) {
+    const failedAt = new Date().toISOString();
+    const { data: failedRow } = await supabase
+      .from("design_concepts")
+      .update({
+        status: "failed",
+        error_message:
+          "Design generation did not finish for this client mail.",
+        updated_at: failedAt,
+      })
+      .eq("id", row.id)
+      .in("status", ["generating", "queued", "rendering"])
+      .select("*")
+      .maybeSingle();
+    if (!failedRow) continue;
+    byId.set(
+      row.id,
+      hydrateDesignConceptRow(failedRow as DesignConceptRow) as DesignConceptRow,
+    );
+  }
+
+  return rows.map((row) => byId.get(row.id) ?? row);
+}
+
 export async function listDesignConcepts(input: {
   clientId?: string;
   limit?: number;
@@ -456,7 +511,7 @@ export async function listDesignConcepts(input: {
   if (hasStuck) {
     try {
       rows = await Promise.race([
-        recoverStuckSurgicalRevisions(hydrated),
+        recoverStuckDesignRows(hydrated),
         new Promise<DesignConceptRow[]>((resolve) => {
           setTimeout(() => resolve(hydrated), 2500);
         }),
@@ -983,61 +1038,48 @@ export async function applyDesignConceptWorkflowCallback(input: {
         "client_drive_transcript",
       ]);
 
-    const { data: existingByHash } = await supabase
+    // Match in JS: finished hashes contain ":" and PostgREST eq filters can miss.
+    const { data: bySpec } = await supabase
       .from("design_concepts")
-      .select("id, status")
-      .eq("content_hash", contentHash)
+      .select("id, status, provider, model, content_hash, created_at, design_spec")
+      .filter(
+        "design_spec->phase1->>drive_transcript_file_id",
+        "eq",
+        driveTranscriptFileId,
+      )
       .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(40);
+    const slotRows = (bySpec ?? []).filter((row) => {
+      const phase1 =
+        row.design_spec &&
+        typeof row.design_spec === "object" &&
+        (row.design_spec as { phase1?: Record<string, unknown> }).phase1 &&
+        typeof (row.design_spec as { phase1?: Record<string, unknown> })
+          .phase1 === "object"
+          ? ((row.design_spec as { phase1: Record<string, unknown> })
+              .phase1 as Record<string, unknown>)
+          : {};
+      const rowProvider =
+        normalizeDesignProvider(row.provider) ??
+        normalizeDesignProvider(phase1.design_provider);
+      if (rowProvider !== provider) return false;
+      const rowBackend =
+        inferDesignAiBackend({
+          aiBackend:
+            typeof phase1.ai_backend === "string" ? phase1.ai_backend : null,
+          model: row.model,
+          provider: rowProvider,
+        }) ?? "api";
+      return rowBackend === aiBackend;
+    });
+    const existingByTranscript = pickDesignConceptForCallback({
+      rows: slotRows,
+      callbackStatus: input.status,
+      contentHash,
+      forceNewVersion: result.force_new_version === true,
+    });
 
-    let existingByTranscript = existingByHash;
-    if (!existingByTranscript?.id) {
-      const { data: bySpec } = await supabase
-        .from("design_concepts")
-        .select("id, status, provider, model, design_spec")
-        .filter(
-          "design_spec->phase1->>drive_transcript_file_id",
-          "eq",
-          driveTranscriptFileId,
-        )
-        .order("created_at", { ascending: false })
-        .limit(20);
-      const match = (bySpec ?? []).find((row) => {
-        const phase1 =
-          row.design_spec &&
-          typeof row.design_spec === "object" &&
-          (row.design_spec as { phase1?: Record<string, unknown> }).phase1 &&
-          typeof (row.design_spec as { phase1?: Record<string, unknown> })
-            .phase1 === "object"
-            ? ((row.design_spec as { phase1: Record<string, unknown> })
-                .phase1 as Record<string, unknown>)
-            : {};
-        const rowProvider =
-          normalizeDesignProvider(row.provider) ??
-          normalizeDesignProvider(phase1.design_provider);
-        if (rowProvider !== provider) return false;
-        const rowBackend =
-          inferDesignAiBackend({
-            aiBackend:
-              typeof phase1.ai_backend === "string" ? phase1.ai_backend : null,
-            model: row.model,
-            provider: rowProvider,
-          }) ?? "api";
-        return rowBackend === aiBackend;
-      });
-      existingByTranscript = match ?? null;
-    }
-
-    const canReuseExisting =
-      Boolean(existingByTranscript?.id) &&
-      canReuseDesignConceptForCallback(
-        existingByTranscript?.status,
-        input.status,
-      ) &&
-      result.force_new_version !== true;
-
-    if (canReuseExisting && existingByTranscript?.id) {
+    if (existingByTranscript?.id) {
       conceptId = existingByTranscript.id;
     } else {
       const dashboardClientId = await resolveDashboardClientId({
@@ -1410,6 +1452,18 @@ export async function applyDesignConceptWorkflowCallback(input: {
       "awaiting_approval",
     ]);
 
+  if (isDriveTranscript) {
+    await closeLeftoverGeneratingDesignPlaceholders({
+      conceptId,
+      driveTranscriptFileId: asString(result.drive_transcript_file_id),
+      provider:
+        normalizeDesignProvider(result.provider) ??
+        normalizeDesignProvider(result.design_provider),
+      model: asString(result.model),
+      aiBackend: asString(result.ai_backend),
+    });
+  }
+
   const meetingId = await resolveOptionalMeetingId(asString(result.meeting_id));
   if (meetingId) {
     const { data: meetingRow } = await supabase
@@ -1473,6 +1527,91 @@ export async function applyDesignConceptWorkflowCallback(input: {
   } catch {
     // Chat table may not be migrated yet; design update must still succeed.
   }
+}
+
+async function closeLeftoverGeneratingDesignPlaceholders(input: {
+  conceptId: string;
+  driveTranscriptFileId: string | null;
+  provider: string | null;
+  model: string | null;
+  aiBackend: string | null;
+}) {
+  if (!input.driveTranscriptFileId || !input.provider) return;
+  const supabase = getSupabaseServiceClient();
+  const aiBackend =
+    inferDesignAiBackend({
+      aiBackend: input.aiBackend,
+      model: input.model,
+      provider: input.provider,
+    }) ?? "api";
+  const { data: finished } = await supabase
+    .from("design_concepts")
+    .select("id, created_at, updated_at, status")
+    .eq("id", input.conceptId)
+    .maybeSingle();
+  if (
+    !finished?.id ||
+    !["ready", "awaiting_approval", "approved"].includes(finished.status)
+  ) {
+    return;
+  }
+  const finishedAt = Math.max(
+    Date.parse(finished.updated_at || "") || 0,
+    Date.parse(finished.created_at || "") || 0,
+  );
+
+  const { data: rows } = await supabase
+    .from("design_concepts")
+    .select("id, status, provider, model, created_at, design_spec")
+    .filter(
+      "design_spec->phase1->>drive_transcript_file_id",
+      "eq",
+      input.driveTranscriptFileId,
+    )
+    .in("status", ["queued", "generating", "rendering"])
+    .order("created_at", { ascending: false })
+    .limit(40);
+
+  const leftoverIds = (rows ?? [])
+    .filter((row) => {
+      if (row.id === input.conceptId) return false;
+      if (!isGeneratingDesignConceptStatus(row.status)) return false;
+      const startedAt = Date.parse(row.created_at || "") || 0;
+      if (finishedAt < startedAt) return false;
+      const phase1 =
+        row.design_spec &&
+        typeof row.design_spec === "object" &&
+        (row.design_spec as { phase1?: Record<string, unknown> }).phase1 &&
+        typeof (row.design_spec as { phase1?: Record<string, unknown> })
+          .phase1 === "object"
+          ? ((row.design_spec as { phase1: Record<string, unknown> })
+              .phase1 as Record<string, unknown>)
+          : {};
+      const rowProvider =
+        normalizeDesignProvider(row.provider) ??
+        normalizeDesignProvider(phase1.design_provider);
+      if (rowProvider !== input.provider) return false;
+      const rowBackend =
+        inferDesignAiBackend({
+          aiBackend:
+            typeof phase1.ai_backend === "string" ? phase1.ai_backend : null,
+          model: row.model,
+          provider: rowProvider,
+        }) ?? "api";
+      return rowBackend === aiBackend;
+    })
+    .map((row) => row.id);
+
+  if (!leftoverIds.length) return;
+  await supabase
+    .from("design_concepts")
+    .update({
+      status: "failed",
+      error_message: "Replaced by the finished design for this client mail.",
+      updated_at: new Date().toISOString(),
+    })
+    .in("id", leftoverIds)
+    .in("status", ["queued", "generating", "rendering"]);
 }
 
 const REVISABLE_STATUSES = new Set([
