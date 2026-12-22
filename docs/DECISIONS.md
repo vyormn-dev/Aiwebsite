@@ -250,6 +250,10 @@
 - **Decision:** Restyle Design Review with page-scoped light/dark tokens, clearer client selection, icon tabs, and concept cards. Keep the existing handlers, APIs, client isolation, and review actions. Grid/List is a frontend-only layout switch. Shared AppShell, sidebar, and global theme stay unchanged so other pages keep their current chrome. Resolve the active color scheme with `useColorScheme` because MUI `cssVariables` leave `theme.palette.mode` on the default scheme.
 - **Status:** Accepted
 
+### ADR-027 — Design Review summary polls skip preview payloads
+- **Decision:** `GET /api/v1/design-concepts?summary=1` selects list metadata and `design_spec` only. It does not read `prototype_html`, `desktop_preview_data_url`, or `mobile_preview_data_url` for the full list. Visible cards still load those fields by id. Stuck generating rows may load the full row for recovery only. Approve/reject, client mail selection, previews, PNG, PDF, and Figma stay the same.
+- **Status:** Accepted
+
 ---
 
 ## Pending live verification (account-specific)

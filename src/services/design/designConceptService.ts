@@ -10,7 +10,10 @@ import {
 } from "@/lib/design/providerRotation";
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { applySurgicalHtmlRevision } from "@/lib/design/surgicalHtmlRevision";
-import { stripDesignConceptSummary } from "@/lib/design/designConceptSummary";
+import {
+  DESIGN_CONCEPT_SUMMARY_SELECT,
+  stripDesignConceptSummary,
+} from "@/lib/design/designConceptSummary";
 import {
   isGeneratingDesignConceptStatus,
   pickDesignConceptForCallback,
@@ -483,7 +486,7 @@ export async function listDesignConcepts(input: {
   const summary = Boolean(input.summary) && !input.ids?.length;
   let query = supabase
     .from("design_concepts")
-    .select("*")
+    .select(summary ? DESIGN_CONCEPT_SUMMARY_SELECT : "*")
     .order("created_at", { ascending: false })
     .limit(input.ids?.length ? input.ids.length : (input.limit ?? 50));
 
@@ -500,20 +503,41 @@ export async function listDesignConcepts(input: {
       cause: error,
     });
   }
-  const hydrated = ((data ?? []) as DesignConceptRow[]).map((row) =>
+  const hydrated = ((data ?? []) as unknown as DesignConceptRow[]).map((row) =>
     hydrateDesignConceptRow(row),
   ) as DesignConceptRow[];
 
-  const hasStuck = hydrated.some((row) =>
-    ["generating", "queued", "rendering"].includes(row.status),
-  );
+  const stuckIds = hydrated
+    .filter((row) =>
+      ["generating", "queued", "rendering"].includes(row.status),
+    )
+    .map((row) => row.id);
   let rows = hydrated;
-  if (hasStuck) {
+  if (stuckIds.length) {
     try {
+      let recoverInput = hydrated;
+      if (summary) {
+        const { data: stuckRows, error: stuckError } = await supabase
+          .from("design_concepts")
+          .select("*")
+          .in("id", stuckIds);
+        if (stuckError) {
+          throw new AppError("INTERNAL", "Failed to list design concepts.", {
+            cause: stuckError,
+          });
+        }
+        const stuckById = new Map(
+          ((stuckRows ?? []) as DesignConceptRow[]).map((row) => [
+            row.id,
+            hydrateDesignConceptRow(row) as DesignConceptRow,
+          ]),
+        );
+        recoverInput = hydrated.map((row) => stuckById.get(row.id) ?? row);
+      }
       rows = await Promise.race([
-        recoverStuckDesignRows(hydrated),
+        recoverStuckDesignRows(recoverInput),
         new Promise<DesignConceptRow[]>((resolve) => {
-          setTimeout(() => resolve(hydrated), 2500);
+          setTimeout(() => resolve(recoverInput), 2500);
         }),
       ]);
     } catch {

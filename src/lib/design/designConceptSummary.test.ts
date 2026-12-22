@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { stripDesignConceptSummary } from "./designConceptSummary";
+import {
+  DESIGN_CONCEPT_HEAVY_COLUMNS,
+  DESIGN_CONCEPT_SUMMARY_SELECT,
+  stripDesignConceptSummary,
+} from "./designConceptSummary";
 
 describe("design concept list summary", () => {
   it("keeps review metadata and drops preview payloads", () => {
@@ -35,5 +39,15 @@ describe("design concept list summary", () => {
         wordpress_upload: { ok: true, status: "uploaded" },
       },
     });
+  });
+
+  it("lists summary columns without preview HTML or image payloads", () => {
+    const selected = DESIGN_CONCEPT_SUMMARY_SELECT.split(",");
+    expect(selected).toContain("id");
+    expect(selected).toContain("status");
+    expect(selected).toContain("design_spec");
+    for (const column of DESIGN_CONCEPT_HEAVY_COLUMNS) {
+      expect(selected).not.toContain(column);
+    }
   });
 });

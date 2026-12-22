@@ -13,6 +13,40 @@ const HEAVY_PHASE1_KEYS = [
   "wordpress_package",
 ] as const;
 
+/** Columns Design Review needs to list and poll. Preview HTML/images stay off this path. */
+export const DESIGN_CONCEPT_SUMMARY_SELECT = [
+  "id",
+  "client_id",
+  "project_id",
+  "meeting_id",
+  "transcript_id",
+  "version_number",
+  "parent_concept_id",
+  "source",
+  "status",
+  "title",
+  "summary",
+  "design_spec",
+  "render_mode",
+  "content_hash",
+  "provider",
+  "model",
+  "prompt_version",
+  "live_ai",
+  "error_message",
+  "decision_feedback",
+  "decided_by",
+  "decided_at",
+  "created_at",
+  "updated_at",
+].join(",");
+
+export const DESIGN_CONCEPT_HEAVY_COLUMNS = [
+  "prototype_html",
+  "desktop_preview_data_url",
+  "mobile_preview_data_url",
+] as const;
+
 /** Drop preview HTML/images so Design Review can list and poll without freezing navigation. */
 export function stripDesignConceptSummary<T extends SummaryRow>(
   row: T,
