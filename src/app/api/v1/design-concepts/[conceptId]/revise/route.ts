@@ -86,13 +86,21 @@ export async function POST(request: Request, { params }: Params) {
       notice:
         result.revisionConcept.status === "ready"
           ? "Design updated. The preview should show your change now."
-          : result.wasApproved
-            ? result.triggered
-              ? "Revision queued for the Cursor design agent. Design moved back to pending approval."
-              : "Revision saved, but the Cursor design agent was not reached."
-            : result.triggered
-              ? "Revision queued for the Cursor design agent."
-              : "Revision saved, but the Cursor design agent was not reached.",
+          : result.revisionBackend === "api"
+            ? result.wasApproved
+              ? result.triggered
+                ? `Revision queued for ${result.revisionAgentLabel}. Design moved back to pending approval.`
+                : `Revision saved, but ${result.revisionAgentLabel} was not reached.`
+              : result.triggered
+                ? `Revision queued for ${result.revisionAgentLabel}.`
+                : `Revision saved, but ${result.revisionAgentLabel} was not reached.`
+            : result.wasApproved
+              ? result.triggered
+                ? "Revision queued for the Cursor design agent. Design moved back to pending approval."
+                : "Revision saved, but the Cursor design agent was not reached."
+              : result.triggered
+                ? "Revision queued for the Cursor design agent."
+                : "Revision saved, but the Cursor design agent was not reached.",
     });
   } catch (error) {
     return jsonError(error);

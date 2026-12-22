@@ -11,6 +11,10 @@ import {
 import { getSupabaseServiceClient } from "@/lib/supabase/server";
 import { applySurgicalHtmlRevision } from "@/lib/design/surgicalHtmlRevision";
 import {
+  dedicatedRevisionAgentLabel,
+  revisionBackendForConcept,
+} from "@/lib/design/revisionAgent";
+import {
   DESIGN_CONCEPT_SUMMARY_SELECT,
   stripDesignConceptSummary,
 } from "@/lib/design/designConceptSummary";
@@ -1654,6 +1658,8 @@ export type ReviseDesignConceptResult = {
   messages: DesignConceptMessageRow[];
   triggered: boolean;
   wasApproved: boolean;
+  revisionBackend: "cursor" | "api";
+  revisionAgentLabel: string;
 };
 
 /**
@@ -1794,6 +1800,19 @@ export async function reviseDesignConcept(input: {
     existingSpec.phase1 && typeof existingSpec.phase1 === "object"
       ? (existingSpec.phase1 as Record<string, unknown>)
       : {};
+  const currentBackend = revisionBackendForConcept({
+    aiBackend:
+      (concept as { ai_backend?: string | null }).ai_backend ??
+      (typeof existingPhase1.ai_backend === "string"
+        ? existingPhase1.ai_backend
+        : null),
+    model: concept.model,
+    provider: currentProvider,
+  });
+  const revisionAgentLabel =
+    currentBackend === "api"
+      ? dedicatedRevisionAgentLabel(currentProvider)
+      : "Cursor design agent";
 
   const decidedAt = new Date().toISOString();
   // Live schema keeps approval/drive fields in design_spec.phase1 only
@@ -1986,6 +2005,7 @@ export async function reviseDesignConcept(input: {
           approval_status: "pending",
           design_provider: currentProvider,
           provider: currentProvider,
+          ai_backend: currentBackend,
           parent_concept_id: input.conceptId,
           revision_of: input.conceptId,
           rejection_feedback: message,
@@ -2116,7 +2136,9 @@ export async function reviseDesignConcept(input: {
       superseded_by_revision: false,
       surgical_local: true,
       surgical_summary: surgical.summary,
+      ai_backend: currentBackend,
       cursor_revision_pending: false,
+      personal_api_revision_pending: false,
     };
     const { data: readyRow } = await supabase
       .from("design_concepts")
@@ -2155,7 +2177,116 @@ export async function reviseDesignConcept(input: {
     }
   }
 
-  if (!localApplied) {
+  if (!localApplied && currentBackend === "api") {
+    // Dedicated Design: keep prior HTML visible and queue the same personal-key agent.
+    const queuedAt = new Date().toISOString();
+    const personalPayload = {
+      clientEmail,
+      clientFolderId: driveClientFolderId,
+      transcriptFileId: driveTranscriptFileId,
+      transcriptFileName: driveTranscriptFileName,
+      generationsFolderId: driveGenerationFolderId,
+      meetingId: concept.meeting_id,
+      projectId: concept.project_id,
+      clientId: input.clientId,
+      design_concept_id: revision.id,
+      skipParallelFanout: true,
+      revisionMode: "surgical",
+      designProvider: currentProvider,
+      previousProvider: currentProvider,
+      previousConceptId: input.conceptId,
+      parentConceptId: input.conceptId,
+      rejectionFeedback: message,
+      versionNumber,
+      contentHash,
+      designVersionLabel,
+      aiBackend: "api",
+      designMode: "personal-api",
+      personalApiRevision: true,
+      ...(prototypeHtml
+        ? { previousPrototypeHtml: prototypeHtml, prototypeHtml }
+        : {}),
+      ...(requirements ? { requirements } : {}),
+      ...(asString(concept.title) ? { title: asString(concept.title) } : {}),
+      ...(asString(concept.model) ? { model: asString(concept.model) } : {}),
+      appBaseUrl:
+        process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
+        process.env.APP_BASE_URL?.replace(/\/$/, "") ||
+        null,
+    };
+
+    const { data: queuedRow } = await supabase
+      .from("design_concepts")
+      .update({
+        status: "generating",
+        summary: `Queued for ${revisionAgentLabel}…`,
+        ...(prototypeHtml
+          ? {
+              prototype_html: prototypeHtml,
+              desktop_preview_data_url: concept.desktop_preview_data_url,
+              mobile_preview_data_url: concept.mobile_preview_data_url,
+            }
+          : {}),
+        error_message: null,
+        updated_at: queuedAt,
+        design_spec: {
+          ...existingSpec,
+          source: "client_drive_transcript",
+          phase1: {
+            ...existingPhase1,
+            client_email: clientEmail,
+            drive_client_folder_id: driveClientFolderId,
+            drive_transcript_file_id: driveTranscriptFileId,
+            drive_transcript_file_name: driveTranscriptFileName,
+            drive_generation_folder_id: driveGenerationFolderId,
+            design_version_label: designVersionLabel,
+            approval_status: "pending",
+            design_provider: currentProvider,
+            provider: currentProvider,
+            ai_backend: "api",
+            parent_concept_id: input.conceptId,
+            revision_of: input.conceptId,
+            rejection_feedback: message,
+            regenerate_requested: true,
+            cursor_revision_pending: false,
+            personal_api_revision_pending: true,
+            personal_api_revision_queued_at: queuedAt,
+            personal_api_revision_payload: personalPayload,
+          },
+        },
+      })
+      .eq("id", revision.id)
+      .select("*")
+      .single();
+    if (queuedRow) {
+      revisionRow = queuedRow as DesignConceptRow;
+    }
+
+    triggered = Boolean(clientEmail && driveTranscriptFileId && prototypeHtml);
+    if (!triggered) {
+      await supabase
+        .from("design_concepts")
+        .update({
+          error_message:
+            "Dedicated Design revision is missing the original HTML or transcript details.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", revision.id);
+    }
+
+    await supabase.from("design_concept_messages").insert({
+      concept_id: input.conceptId,
+      client_id: input.clientId,
+      role: "system",
+      body: triggered
+        ? `Complex change queued for ${revisionAgentLabel}. Preview will update when it finishes.`
+        : `Could not queue ${revisionAgentLabel}. Feedback is saved on this concept.`,
+      revision_concept_id: revision.id,
+      created_by: null,
+    });
+  }
+
+  if (!localApplied && currentBackend !== "api") {
     // No n8n. Keep prior HTML visible and queue for Cursor/Grok design agent.
     const queuedAt = new Date().toISOString();
     const cursorPayload = {
@@ -2220,6 +2351,7 @@ export async function reviseDesignConcept(input: {
             approval_status: "pending",
             design_provider: currentProvider,
             provider: currentProvider,
+            ai_backend: "cursor",
             parent_concept_id: input.conceptId,
             revision_of: input.conceptId,
             rejection_feedback: message,
@@ -2322,5 +2454,7 @@ export async function reviseDesignConcept(input: {
     messages,
     triggered,
     wasApproved,
+    revisionBackend: currentBackend,
+    revisionAgentLabel,
   };
 }
