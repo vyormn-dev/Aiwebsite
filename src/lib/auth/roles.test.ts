@@ -16,6 +16,7 @@ describe("auth roles", () => {
 
   it("sends a successful sign-in to an allowed in-app path", () => {
     expect(postLoginPath("agency_admin", "/clients/abc")).toBe("/clients/abc");
+    expect(postLoginPath("agency_admin", "/design-review")).toBe("/design-review");
     expect(postLoginPath("agency_staff", "")).toBe("/dashboard");
     expect(postLoginPath("agency_admin", "https://evil.example")).toBe("/dashboard");
     expect(postLoginPath("agency_admin", "//evil.example")).toBe("/dashboard");

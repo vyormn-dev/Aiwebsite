@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { loadAccessProfileCached } from "@/lib/auth/accessProfile";
+import { loadSupabaseJwks } from "@/lib/auth/jwks";
 
 function isAgencyRole(
   role: string | null | undefined,
@@ -93,7 +94,12 @@ export async function middleware(request: NextRequest) {
   });
 
   // Cookie/JWT check only — Proxy/middleware runs on every navigation and prefetch.
-  const claimsResult = await withTimeout(supabase.auth.getClaims(), 2000);
+  // Pass the cached JWKS so Auth is not contacted on every request.
+  const jwks = await withTimeout(loadSupabaseJwks(), 2000);
+  const claimsResult = await withTimeout(
+    supabase.auth.getClaims(undefined, jwks ? { jwks } : undefined),
+    4000,
+  );
   const subject = claimsResult?.data?.claims?.sub;
   const user = typeof subject === "string" && subject ? { id: subject } : null;
 
@@ -110,7 +116,7 @@ export async function middleware(request: NextRequest) {
 
   // Load role from profiles — never trust user metadata for authorisation.
   // Bound the profile lookup so Edge middleware cannot 504 the whole site.
-  const access = await withTimeout(loadAccessProfileCached(user.id), 2000);
+  const access = await withTimeout(loadAccessProfileCached(user.id), 8000);
   let role: string | null =
     access && access.status === "ready" ? access.role : null;
   if (!access || access.status === "unavailable") {
@@ -123,7 +129,7 @@ export async function middleware(request: NextRequest) {
           .select("role,is_active")
           .eq("user_id", user.id)
           .maybeSingle())(),
-      1500,
+      4000,
     );
     const profile = profileResult?.data;
     role = profile?.is_active ? profile.role ?? null : null;

@@ -46,6 +46,7 @@ const AGENCY_APP_PREFIXES = [
   "/signup-requests",
   "/meetings",
   "/requirements",
+  "/design-review",
   "/files",
   "/ai-studio",
   "/websites",

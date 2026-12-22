@@ -38,13 +38,27 @@ export async function loginAction(
     return { error: "Supabase is not_configured." };
   }
 
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  const signIn = await Promise.race([
+    supabase.auth.signInWithPassword({ email, password }),
+    new Promise<null>((resolve) => {
+      setTimeout(() => resolve(null), 20000);
+    }),
+  ]);
+  if (!signIn) {
+    return { error: "Sign-in timed out. Please try again." };
+  }
+  const { data, error } = signIn;
   if (error || !data.user) {
     return { error: error?.message ?? "Sign-in failed." };
   }
 
-  const access = await loadAccessProfile(data.user.id);
-  if (access.status === "unavailable") {
+  const access = await Promise.race([
+    loadAccessProfile(data.user.id),
+    new Promise<null>((resolve) => {
+      setTimeout(() => resolve(null), 20000);
+    }),
+  ]);
+  if (!access || access.status === "unavailable") {
     return { error: "Signed in, but the account profile could not be loaded." };
   }
   if (access.status !== "ready") {

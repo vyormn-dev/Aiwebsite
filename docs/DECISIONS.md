@@ -254,6 +254,10 @@
 - **Decision:** `GET /api/v1/design-concepts?summary=1` selects list metadata and `design_spec` only. It does not read `prototype_html`, `desktop_preview_data_url`, or `mobile_preview_data_url` for the full list. Visible cards still load those fields by id. Stuck generating rows may load the full row for recovery only. Approve/reject, client mail selection, previews, PNG, PDF, and Figma stay the same.
 - **Status:** Accepted
 
+### ADR-028 — Session checks verify JWT claims with cached JWKS
+- **Decision:** Agency and portal session reads verify the access token with `getClaims()` and a cached Auth JWKS. Role still comes from `profiles`. Sign-in still uses email/password, then the same profile check and role redirect. `/design-review` is an allowed post-login `next` path. Middleware waits longer for a slow profile read so a signed-in user is not bounced back to login. Login and profile lookup stop waiting after 20 seconds and show the existing error path instead of hanging.
+- **Status:** Accepted
+
 ---
 
 ## Pending live verification (account-specific)
